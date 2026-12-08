@@ -1,6 +1,6 @@
 # S5: a real model through the boundary
 
-Data and driver for the paper's section 4.6 — claude-sonnet-4-6 judging every
+Data and driver for the paper's section 4.2 — claude-sonnet-4-6 judging every
 frame of closed-loop blocking episodes, swept through the `r ≈ 1` boundary by
 injected delay. 72 episodes (12 delays × 6 seeds, pit width 2), 6,540 judged
 frames (6,612 vision calls; see the note on `n_calls` below). Result: in-window decisions clear 32/32 through `r = 0.97` and 0/26
