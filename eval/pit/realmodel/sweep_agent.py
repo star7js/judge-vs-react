@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """S5 judge: the revised pit-jump agent used for the real-model boundary
-sweep (paper section 4.6). A modified copy of raycaster/pit_agent.py; the
+sweep (paper section 4.2). A modified copy of raycaster/pit_agent.py; the
 shipped agent is unchanged. Differences, all documented in the paper:
 
   * VISION_PROMPT asks the literal bottom-edge question ("what touches the

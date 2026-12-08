@@ -91,8 +91,9 @@ accessible writeup is [`paper/blog.md`](paper/blog.md).
 ## Reproduce
 
 The sim is self-contained C (SDL2 + libm; `brew install sdl2` or
-`apt install libsdl2-dev`); analysis is Python via
-[uv](https://docs.astral.sh/uv/).
+`apt install libsdl2-dev`); analysis is Python 3.10+ via
+[uv](https://docs.astral.sh/uv/). The commands pin `--python 3.12` so they
+work where the system `python3` is older (macOS ships 3.9).
 
 ```bash
 # build the deterministic sim
@@ -100,21 +101,24 @@ cmake -B raycaster/build -S raycaster && cmake --build raycaster/build
 
 # regenerate the figures + fits from the committed data
 KEEN_BIN=raycaster/build/keen-raycaster \
-  uv run --with matplotlib --with numpy --with scipy python -m eval.pit.analyze
+  uv run --python 3.12 --with matplotlib --with numpy --with scipy python -m eval.pit.analyze
 # ...and the real-model figures (fig_realmodel*, fig_clock, fig_firstpassage, fig_aim_real)
 for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real; do
-  uv run --with matplotlib --with numpy --with scipy python eval/pit/realmodel/$f.py
+  uv run --python 3.12 --with matplotlib --with numpy --with scipy python eval/pit/realmodel/$f.py
 done
 
-# tests (7 shell + 51 pytest, incl. a regression suite pinning every paper number to the data)
-( cd raycaster && for t in tests/*.sh; do bash "$t"; done )
+# tests (7 shell + 53 pytest, incl. a regression suite pinning every paper number to the data)
+( cd raycaster && for t in tests/*.sh; do uv run --no-project --python 3.12 bash "$t"; done )
 KEEN_BIN=raycaster/build/keen-raycaster \
-  uv run --with pillow --with pytest --with numpy --with scipy --with matplotlib \
+  uv run --python 3.12 --with pillow --with pytest --with numpy --with scipy --with matplotlib \
   python -m pytest eval/pit/tests/ -q
 ```
 
-The local-VLM paths (Ollama) and the blind Claude judges run without an API
-key; only the hosted-API latency numbers required one. Sweeps:
+Everything above runs from the committed data with no API key. Collecting
+new real-model data needs `ANTHROPIC_API_KEY`: the closed-loop sweeps and
+frame batteries in `eval/pit/realmodel/`, the perception battery
+(`run_perception_api.py`) and the hosted latency numbers. The local-VLM
+paths (Ollama) need no key. Sweeps:
 `eval/pit/run_oracle_sweep.py`, `run_edge_sweep.py` (1-tick calibration grid),
 `run_aim_sweep.py`, `run_vlm.py`.
 

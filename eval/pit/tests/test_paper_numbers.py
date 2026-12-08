@@ -637,3 +637,54 @@ def test_aim_deliberation_stall():
     for sel, want in ((lambda r: r["delay"] <= 7, 11.5), (lambda r: r["delay"] >= 8, 11.9)):
         half = mod.call_latencies([r for r in rows if sel(r)])
         assert round(statistics.median([x for t in range(43, 48) for x in half[t]]), 1) == want
+
+
+def _predict_from_battery():
+    import importlib.util
+    path = os.path.join(DATA, "..", "realmodel", "predict_from_battery.py")
+    spec = importlib.util.spec_from_file_location("predict_from_battery", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_aim_dense_battery():
+    # "A dense battery on this scene (30 samples on each of ticks 40-57, 540
+    # calls)": the file itself, then the residual against the sweep.
+    path = os.path.join(DATA, "..", "realmodel", "battery_aim_high_t40-57_n30.json")
+    b = json.load(open(path))
+    assert [x["tick"] for x in b] == list(range(40, 58))
+    assert all(x["n"] == 30 == len(x["raw"]) for x in b) and sum(x["n"] for x in b) == 540
+    assert {x["tick"]: x["jump"] for x in b if x["jump"]} == {
+        44: 5, 45: 9, 46: 15, 47: 19, 48: 30, 49: 30, 50: 30, 51: 30, 52: 30,
+        53: 30, 54: 22, 55: 12, 57: 1,
+    }
+    assert [x["tick"] for x in b if x["in_window"]] == list(range(45, 56))
+    # "The residual is one-sided (chi^2 = 10.0, 4 d.f., p = 0.04)": observed
+    # commits on ticks 45-49 against the dense battery's expectation; 33
+    # against 21.8 on the last tick, 16 and 17 of 36 in the two halves.
+    from scipy.stats import chi2
+    dense = _predict_from_battery().predictions()["Sonnet 4.6, aim scene, dense battery"]
+    ticks = range(45, 50)
+    exp = [72 * dense["pred_dist"][t] for t in ticks]
+    obs = [dense["obs_ticks"][t] for t in ticks]
+    stat = sum((o - e) ** 2 / e for o, e in zip(obs, exp))
+    assert round(stat, 1) == 10.0 and round(chi2.sf(stat, 4), 2) == 0.04
+    rows = _rows(os.path.join("..", "realmodel", "sonnet_aim_sweep.jsonl"))
+    assert [sum(r["decision_tick"] == 49 for r in rows if sel(r)) for sel in
+            (lambda r: r["delay"] <= 7, lambda r: r["delay"] >= 8)] == [16, 17]
+
+
+def test_aim_width2_battery_prediction():
+    # PREDICTIONS.md, recorded before the width-2 aim sweep: what the 2-tile
+    # battery says and the commit it implies under the two-consecutive rule.
+    from eval.pit.analyze import commit_first_passage
+    path = os.path.join(DATA, "..", "realmodel", "battery_aim_high_w2.json")
+    b = json.load(open(path))
+    assert len(b) == 86 and all(x["n"] == 3 for x in b)
+    assert [x["tick"] for x in b] == list(range(86))
+    assert [x["tick"] for x in b if x["in_window"]] == list(range(39, 62))
+    assert {x["tick"]: x["jump"] for x in b if x["in_window"] and x["jump"] < 3} == {39: 0, 40: 1, 41: 0, 61: 0}
+    assert not any(x["jump"] for x in b if not x["in_window"])
+    dist, never = commit_first_passage([x["jump"] / x["n"] for x in b], k=2)
+    assert dist == {43: 1.0} and never == 0
