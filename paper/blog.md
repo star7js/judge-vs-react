@@ -127,7 +127,8 @@ arithmetic that any fire-at-the-leading-edge policy lands at `r ≈ 1`, so two
 tasks agreeing on it tells you `r` is the right unit for both and that neither
 simulator leaks tolerance. It is a calibration, not a law of nature. The
 question with real content is where an actual model's decision falls, and
-whether its outcome flips there.
+whether its outcome flips there. We ask it on the pit first, and come back to
+this aiming task with a real model further down.
 
 ## Flying a real model through the boundary
 
@@ -218,6 +219,69 @@ half of them, jumps early in 58 of 72 episodes, and clears 8. The frames that
 stall the careful judge are the frames that fool the fast one. Effort doesn't
 buy you time; it trades one failure for the other on the same few frames.
 
+## The same model, a different scene
+
+All of that is one scene. So we went back to the aiming task and rendered it
+as a first-person view: you turn in place, a line runs down the middle of the
+screen, and you fire while the target tile sits under it. Same model, same
+"say it twice" rule, a new prompt that names this scene's cue, and the delay
+knob back on. The window is 12 frames wide.
+
+![the same judge on the aiming scene](../eval/pit/figures/fig_aim_real.png)
+
+The model never got it wrong. In all 72 episodes it committed inside the
+window; with no delay, every shot would have hit. But it did not fire at the
+window's leading edge the way it jumped on the pit. It fired one to five
+frames in, most often five, and five frames is 40% of this window gone before
+any delay is added.
+
+So its cliff moved. On the pit it sat at `r ≈ 1.05`. Here the model hits
+**30/30** up to `r = 0.51`, then 5 of 6, then 2 of 6, then **0/30** from
+`r = 0.77`, and the fit lands at **r\* = 0.65**. Nothing about the model's
+eyesight changed. Every one of the 72 episodes follows one rule, the same one
+as on the pit: the shot hits if the frame it committed on, plus the delay,
+is still inside the window. The cliff is set by *where* the judge commits,
+not by how well it sees, and a change of scene and prompt was enough to move
+that by 40% of the window.
+
+The stall is here too, without anyone looking for it. This sweep pauses the
+world while the model thinks, so latency costs nothing, but we logged it
+anyway. Far from the target the model answers in 3.7 seconds. On the five
+frames around the window's near edge the median is 11.7 seconds, and seven
+calls in ten take longer than ten. Those five frames are a tenth of the calls
+and a quarter of the thinking time. Different scene, different prompt, same
+habit: it is slowest exactly where the answer is about to change.
+
+## Calling the cliff before flying it
+
+A 72-episode sweep is thousands of model calls. Before each one we ran a
+cheap check: show the model every frame of the approach three times, offline,
+and count how often it says "jump" on each. It turns out that check, plus the
+say-it-twice rule, is enough to predict the sweep.
+
+For both models on the clear pit it names the exact frame they most often
+commit on. And it gets the final score of each sweep to within a few
+episodes: 42 predicted against 41 cleared, 44.7 against 41 under fog, 30
+against 26 for Haiku, 36.7 against 37 on the aiming scene. We laid out the
+aiming sweep's delays around the predicted cliff when only the easy end had
+been run, and the cliff showed up where the check said.
+
+What three looks per frame can't see is the rare stuff. It predicted zero
+early jumps in clear weather, and there were 9 and 11; a mistake that happens
+on a few percent of frames doesn't show up in three samples. Thirty looks per
+frame on the aiming scene recover most of the spread, and leave one thing I
+can't explain: in the real episodes the model commits later than its
+frame-by-frame answers say it should, 33 times on the last of the five frames
+where the check expects about 22. Something about answering frame after frame
+in sequence makes it wait, and we don't know what.
+
+The next prediction is already written down, in
+[`PREDICTIONS.md`](../eval/pit/realmodel/PREDICTIONS.md): double the width of
+the target and the check says the model still fires about five frames in,
+which would move the cliff out to roughly `r = 0.8`. That sweep hasn't been
+run yet. The prediction is committed first so the git history shows the
+order.
+
 ## Why it matters
 
 "VLMs are too slow to play games" is half true, and the missing half is the
@@ -230,6 +294,10 @@ If you're deploying a vision model as a controller, the first lever most people
 reach for is "make the model faster." This says the other lever is often bigger:
 **does the environment let it stop the clock?** Judge versus react — and most of
 the time, the model can judge.
+
+And when you measure one, measure *when* it commits, not only whether it is
+right. A model that is right every time but five frames into a twelve-frame
+window has already spent 40% of its time budget.
 
 ---
 
