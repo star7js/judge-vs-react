@@ -5,7 +5,7 @@ in the loop. From its per-frame JUMP/FIRE rates and the commit rule alone,
 analyze.commit_first_passage gives a commit-tick distribution (assuming
 independent answers across frames), and the landing rule turns that into
 clears per delay. This script puts that prediction next to what the
-72-episode sweep did, for the four injected-delay sweeps.
+72-episode sweep did, for the five injected-delay sweeps.
 
     python3 eval/pit/realmodel/predict_from_battery.py
 
@@ -29,12 +29,16 @@ PIT_IN = lambda t: 8.921 <= PIT_X(t) <= 9.999
 # 45 <= t + D <= 55.
 AIM_HIT = lambda t, d: 45 <= t + d <= 55
 AIM_IN = lambda t: 45 <= t <= 55
+# The same scene with a 2-tile target (--aim-target-width 2): ticks 39..61.
+AIM_W2_HIT = lambda t, d: 39 <= t + d <= 61
+AIM_W2_IN = lambda t: 39 <= t <= 61
 
 CASES = [
     ("Sonnet 4.6, pit, clear", "battery_v4_high.json", "sonnet_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
     ("Sonnet 4.6, pit, fog 1", "battery_v4_high_fog1.json", "sonnet_boundary_sweep_fog1.jsonl", PIT_HIT, PIT_IN),
     ("Haiku 4.5, pit, clear", "battery_v4_high_fog0_haiku.json", "haiku_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
     ("Sonnet 4.6, aim scene", "battery_aim_high.json", "sonnet_aim_sweep.jsonl", AIM_HIT, AIM_IN),
+    ("Sonnet 4.6, aim scene, 2-tile target", "battery_aim_high_w2.json", "sonnet_aim_sweep_w2.jsonl", AIM_W2_HIT, AIM_W2_IN),
 ]
 
 
@@ -64,10 +68,10 @@ def predictions() -> dict[str, dict]:
 
 
 def main() -> None:
-    print(f"{'sweep':26s} {'modal commit tick':>18s} {'mean commit tick':>18s} {'early commits':>15s} {'cleared /72':>13s}")
-    print(f"{'':26s} {'pred':>9s}{'obs':>9s} {'pred':>9s}{'obs':>9s} {'pred':>8s}{'obs':>7s} {'pred':>7s}{'obs':>6s}")
+    print(f"{'sweep':36s} {'modal commit tick':>18s} {'mean commit tick':>18s} {'early commits':>15s} {'cleared /72':>13s}")
+    print(f"{'':36s} {'pred':>9s}{'obs':>9s} {'pred':>9s}{'obs':>9s} {'pred':>8s}{'obs':>7s} {'pred':>7s}{'obs':>6s}")
     for name, p in predictions().items():
-        print(f"{name:26.26s} {p['pred_mode']:9d}{p['obs_mode']:9d} {p['pred_mean']:9.1f}{p['obs_mean']:9.1f} "
+        print(f"{name:36.36s} {p['pred_mode']:9d}{p['obs_mode']:9d} {p['pred_mean']:9.1f}{p['obs_mean']:9.1f} "
               f"{p['pred_early']:8.1f}{p['obs_early']:7d} {p['pred_cleared']:7.1f}{p['obs_cleared']:6d}")
         if name == AIM_DENSE_NAME:
             n = sum(p["obs_ticks"].values())

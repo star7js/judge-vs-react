@@ -49,6 +49,15 @@ The judgment never changed; only the clock did.
   the judge commits, not by how well it sees. The deliberation stall is here
   too: median 11.7 s per call on the five frames around the window's near
   edge against 3.7 s far from it.
+- **Predicted before it was run:** is that lateness a number of ticks or a
+  fraction of the window? With the target twice as wide, the battery and
+  the commit rule called a commit on tick 43 and a cliff between `D = 18`
+  and `D = 19` (54 hits of 72), recorded in
+  [`PREDICTIONS.md`](eval/pit/realmodel/PREDICTIONS.md) before the sweep.
+  The sweep: 58/72 commits on tick 43, 6/6 at every delay through `D = 18`,
+  1/6 at `D = 19`, 0/12 beyond, 55 hits, `r* = 0.81`. The commit is 4.7
+  ticks in at width 2 against 4.9 at width 1, so the lateness is a number of
+  ticks; `δ` halves and the cliff moves out from 0.65.
 - **The offline battery predicts the sweep:** from a three-sample frame
   battery and the commit rule alone, the modal commit comes out exact for
   both judges on the clear pit and within two ticks elsewhere, and the
