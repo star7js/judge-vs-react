@@ -38,3 +38,25 @@ on tick 43 with probability 1.0, which is 4.7 ticks past the near edge
 would favor the fixed-fraction reading. Out-of-window commits would mean the
 prompt does not transfer to the wider target, and the sweep would not test
 the question.
+
+**Outcome** (`sonnet_aim_sweep_w2.jsonl`, run 2026-12-09, added after the
+sweep; the text above is unchanged).
+
+| | predicted | observed |
+|---|---|---|
+| commits in-window | all | 72/72 |
+| modal commit | tick 43 | tick 43 (58/72) |
+| spread | roughly ticks 41..44 | ticks 40..43 (1, 4, 9, 58) |
+| hits through `D = 18` | 6/6 each | 6/6 at all nine delays |
+| hits from `D = 19` | 0/6 each | 1/6, 0/6, 0/6 |
+| total | 54/72 | 55/72 |
+| `r*` | 0.75 to 0.82 | 0.81 |
+| hit iff `39 <= commit tick + D <= 61` | every episode | every episode |
+
+The cliff is between `D = 18` and `D = 19`, so the lateness is a fixed number
+of ticks; `D = 15` through `18` are all 6/6, where the fixed-fraction reading
+needed the cliff. The extra hit is the `D = 19` episode that committed on
+tick 42. One miss: the spread was expected on both sides of tick 43, as at
+width 1 where the closed loop ran later than the battery; all 14 off-mode
+commits are earlier and none is on tick 44. Pinned in
+`eval/pit/tests/test_paper_numbers.py::test_aim_width2_sweep`.

@@ -110,8 +110,11 @@ the boundary are *delay-rescued misjudgments*. Around it:
   aiming task, through the same kind of delay grid: every commit is inside the
   window, but one to five ticks into it, so the cliff sits at `r* = 0.65`
   rather than near 1, as the commit-offset law predicts tick for tick and as
-  the judge's offline battery predicted before the sweep. The deliberation
-  stall recurs on this scene's ambiguous frames.
+  the judge's offline battery predicted before the sweep. On a target twice as
+  wide the commit stays 4.7 ticks in and the cliff moves to `r* = 0.81`, as
+  predicted in the repository before that sweep was run: the lateness is a
+  number of ticks, not a fraction of the window. The deliberation stall recurs
+  on this scene's ambiguous frames.
 - **The judge's own latency through the boundary (§4.8).** With no injected
   delay and the clock rate swept instead, the judge's real-time flip lands at
   `r = 1/3`, the bound the two-consecutive commit rule implies, and the
@@ -506,10 +509,12 @@ frames predict, 33 against 21.8 on the last tick, in both halves of the sweep
 | Sonnet 4.6, pit, fog 1 (§4.5) | 89 / 90 | 48 / 35 | 44.7 / 41 |
 | Haiku 4.5, pit, clear (§4.6) | 93 / 93 | 0 / 11 | 30.0 / 26 |
 | Sonnet 4.6, aiming scene | 47 / 49 | 0 / 0 | 36.7 / 37 |
+| Sonnet 4.6, aiming scene, 2-tile target | 43 / 43 | 0 / 0 | 54.0 / 55 |
 
 (Each sweep predicted from its judge's offline battery alone: three samples per
 frame, two-consecutive commit rule, independent frames. Pit ticks 91 and 93 are
-`x = 8.94` and 9.08.)
+`x = 8.94` and 9.08. The last row is the two-tile target taken up at the end
+of this section; its prediction was committed before its sweep.)
 
 **The judge deliberates on the same kind of frame.** The sweep is blocking, so
 latency costs nothing in it, but every call's latency was logged, and it is not
@@ -532,6 +537,44 @@ have hit with no delay. It got later, by four ticks at the mode, and four ticks
 is a third of this window. A change of scene and prompt moved `δ` from 0.02 to
 0.41 and the cliff from `r ≈ 1` to 0.65 with no change to the model or the
 commit rule.
+
+**The lateness is a number of ticks, not a fraction of the window.** One
+target width leaves open what those 4.9 ticks are. If the judge waits a fixed
+number of ticks after the target reaches the line, a wider target makes `δ`
+smaller and moves the cliff out; if it waits for a fixed fraction of the
+target to cross, `δ` stays 0.41 and the cliff stays near `r = 0.59`. We
+widened the target to two tiles (`2h = 0.2342` rad, a 23.42-tick window, ticks
+39–61) with the prompt unchanged, ran the three-sample battery (258 calls),
+and committed a prediction to the repository before the sweep
+(`PREDICTIONS.md`, 2026-11-21): a commit on tick 43, 4.7 ticks in
+(`δ = 0.20`); 6/6 through `D = 18` (`r = 0.77`) and 0/6 from `D = 19`
+(`r = 0.81`); 54 hits of 72; `r*` between 0.75 and 0.82. A cliff at or below
+`D = 15` (`r = 0.64`) was named there as the outcome that would favor the
+fixed fraction. The sweep (12 delays × 6 seeds; 3,148 judged frames) has all
+72 commits in the window: tick 43 in 58 episodes, 42 in 9, 41 in 4 and 40 in
+1.
+
+| `D` | 0 | 8 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 22 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `r` | 0.00 | 0.34 | 0.51 | 0.56 | 0.60 | 0.64 | 0.68 | 0.73 | 0.77 | 0.81 | 0.85 | 0.94 |
+| predicted | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 0/6 | 0/6 | 0/6 |
+| hits | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 1/6 | 0/6 | 0/6 |
+
+The judge hits **6/6 at each of the nine delays through `D = 18`, 1/6 at
+`D = 19` and 0/12 beyond**, 55 of 72, and the fit gives `r* = 0.81`. The one
+hit at `D = 19` is the episode that committed on tick 42; all 72 episodes obey
+hit iff `39 ≤ t + D ≤ 61`, and the sweep equation on the commit distribution
+predicts 55.6. The modal commit is 4.7 ticks past the near edge on the
+two-tile target against 4.9 on the one-tile target, while `δ` halves from 0.41
+to 0.20 and the cliff moves from 0.65 to 0.81. Two widths separate the two
+readings; they do not fix the form of the dependence. The prediction was wrong
+in one respect: we expected the closed loop to spread later than the battery,
+as it did at width 1, and all 14 off-mode commits are earlier, on frames where
+the battery saw one FIRE in nine samples (ticks 39–41). The stall moved with
+the window. The median call takes 13.8 s on ticks 40–41, two in-window frames
+the battery mostly does not fire on (1/3 and 0/3), with 77% of calls over 10 s
+and a maximum of 29.7 s, against 3.7 s on ticks 0–29 and 5.5 s on ticks 42–43.
+(Four calls above the 60 s timeout, all on ticks 30–39, are excluded.)
 
 ### 4.8 The judge's own latency through the boundary — Fig. `fig_clock.png`
 
@@ -752,7 +795,8 @@ measured that law on three judges and two scenes. On the pit the oracle and the
 Sonnet judge commit at the leading edge (`δ ≈ 0.02`) and sit at `r* ≈ 1.05`;
 Haiku commits two ticks later and sits at 0.96 (§4.6). On the aiming scene the
 same Sonnet judge commits a modal 4.9 ticks into an 11.8-tick window
-(`δ = 0.41`) and sits at 0.65 (§4.7). The location of a real judge's cliff is set by
+(`δ = 0.41`) and sits at 0.65; on a target twice as wide it commits 4.7
+ticks into a 23.4-tick window (`δ = 0.20`) and sits at 0.81 (§4.7). The location of a real judge's cliff is set by
 where it commits, not by how good it is, and the shape of its transition by the
 spread of its commit point: the sweep equation of §4.5 turns a point-mass
 commit into a step and a spread into a curve.
@@ -796,8 +840,8 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 ## 6. Limitations
 
 - **The real-model sweeps (§4.2, §4.5, §4.6, §4.7) are two models at one pit
-  width and two fog levels, and one of them on one further scene at one target
-  width.** Both judges use a revised prompt (the latency-battery
+  width and two fog levels, and one of them on one further scene at two target
+  widths.** Both judges use a revised prompt (the latency-battery
   prompt elicits no JUMPs near the window from any hosted model) plus a
   two-consecutive-JUMP commit rule, developed against and validated on the
   same 108 approach frames the sweep draws from — a judge tuned to this

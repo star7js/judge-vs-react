@@ -597,6 +597,7 @@ def test_battery_predicts_sweeps():
         "Sonnet 4.6, pit, fog 1": (89, 90, 48, 35, 44.7, 41),
         "Haiku 4.5, pit, clear": (93, 93, 0, 11, 30.0, 26),
         "Sonnet 4.6, aim scene": (47, 49, 0, 0, 36.7, 37),
+        "Sonnet 4.6, aim scene, 2-tile target": (43, 43, 0, 0, 54.0, 55),
         "Sonnet 4.6, aim scene, dense battery": (49, 49, 0, 0, 37.9, 37),
     }
     # The dense battery (30 samples on ticks 40-57) puts weight on all five
@@ -688,3 +689,68 @@ def test_aim_width2_battery_prediction():
     assert not any(x["jump"] for x in b if not x["in_window"])
     dist, never = commit_first_passage([x["jump"] / x["n"] for x in b], k=2)
     assert dist == {43: 1.0} and never == 0
+
+
+def test_aim_width2_sweep():
+    # Paragraph "The lateness is a number of ticks, not a fraction of the
+    # window": the sweep PREDICTIONS.md called on 2026-11-21, run 2026-12-09.
+    # 72/72 commits in-window on ticks 40-43 (58 on 43, 4.7 ticks into the
+    # 23.42-tick window, delta = 0.20); 6/6 at each delay through D = 18,
+    # 1/6 at D = 19, 0/12 beyond; 55 hits; r* = 0.81; every episode hits iff
+    # 39 <= commit tick + D <= 61.
+    from eval.pit.analyze import delay_sweep_expectation, ratio, transition_fit
+    rows = _rows(os.path.join("..", "realmodel", "sonnet_aim_sweep_w2.jsonl"))
+    assert len(rows) == 72 and len({(r["delay"], r["seed"]) for r in rows}) == 72
+    assert all(r["target_width"] == 2 and r["effort"] == "high" and r["model"] == "claude-sonnet-4-6" for r in rows)
+    assert all(r["in_window"] == 1 for r in rows) and sum(r["cleared"] for r in rows) == 55
+    w_lo, w_hi, omega = rows[0]["w_lo"], rows[0]["w_hi"], rows[0]["speed"]
+    assert round(w_hi - w_lo, 4) == 0.2342 and round((w_hi - w_lo) / omega, 2) == 23.42
+    ticks = {}
+    for r in rows:
+        ticks[r["decision_tick"]] = ticks.get(r["decision_tick"], 0) + 1
+    assert ticks == {40: 1, 41: 4, 42: 9, 43: 58}
+    by_delay = {}
+    for r in rows:
+        c = by_delay.setdefault(r["delay"], [0, 0])
+        c[0] += r["cleared"]; c[1] += 1
+    # The grid and the prediction's cells: 6/6 through D = 18, then the cliff.
+    assert sorted(by_delay) == [0, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22]
+    assert all(by_delay[d] == [6, 6] for d in (0, 8, 12, 13, 14, 15, 16, 17, 18))
+    assert by_delay[19] == [1, 6] and by_delay[20] == [0, 6] and by_delay[22] == [0, 6]
+    # The one hit past the predicted cliff is the D = 19 episode that
+    # committed a tick early.
+    assert [r["decision_tick"] for r in rows if r["delay"] == 19 and r["cleared"]] == [42]
+    assert all(r["cleared"] == (39 <= r["decision_tick"] + r["delay"] <= 61) for r in rows)
+    assert all(r["cleared"] == (w_lo <= r["decision_x"] + omega * r["delay"] <= w_hi) for r in rows)
+    fit = transition_fit([ratio(r, source="delay") for r in rows], [r["cleared"] for r in rows])
+    assert round(fit["r_star"], 2) == 0.81 and 0.75 <= fit["r_star"] <= 0.82     # the predicted band
+    xs = [r["decision_x"] for r in rows]
+    x_mode = max(set(xs), key=xs.count)
+    assert round((x_mode - w_lo) / (w_hi - w_lo), 2) == 0.20       # delta
+    assert round((w_hi - x_mode) / (w_hi - w_lo), 2) == 0.80       # cliff from the modal commit
+    assert round((x_mode - w_lo) / omega, 1) == 4.7                # ticks into the window
+    e = delay_sweep_expectation(rows, sorted(by_delay), per_delay=6, speed=omega, w_lo=w_lo, x_hi=w_hi)
+    assert round(e["expected"], 1) == 55.6
+    assert [round(omega * d / (w_hi - w_lo), 2) for d in (15, 18, 19, 20, 22)] == [0.64, 0.77, 0.81, 0.85, 0.94]
+    # Call accounting (post-fix agent: judged frames only) and no dead agent.
+    assert all(r["n_calls"] == r["decision_tick"] + 1 for r in rows)
+    assert sum(r["n_calls"] for r in rows) == 3148
+    # The off-mode commits are all earlier than the battery's tick 43, and
+    # need FIRE on ticks where the 3-sample battery saw 1 of 9.
+    assert sum(n for t, n in ticks.items() if t < 43) == 14 and max(ticks) == 43
+    b = json.load(open(os.path.join(DATA, "..", "realmodel", "battery_aim_high_w2.json")))
+    assert sum(x["jump"] for x in b if x["tick"] in (39, 40, 41)) == 1
+    # The stall moved with the window: per-call latency by the tick judged.
+    lat = {}
+    for r in rows:
+        for t, c in enumerate(r["call_log"]):
+            lat.setdefault(t, []).append(c[1])
+    retried = sorted(t for t, v in lat.items() for x in v if x > 60.0)
+    assert len(retried) == 4 and 30 <= retried[0] and retried[-1] <= 39
+
+    def band(lo, hi):
+        v = [x for t in range(lo, hi + 1) for x in lat[t] if x <= 60.0]
+        return round(statistics.median(v), 1), round(100 * sum(x > 10 for x in v) / len(v))
+
+    assert band(0, 29) == (3.7, 0) and band(40, 41) == (13.8, 77) and band(42, 43) == (5.5, 2)
+    assert round(max(x for t in (40, 41) for x in lat[t]), 1) == 29.7
