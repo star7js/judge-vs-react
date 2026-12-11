@@ -60,3 +60,49 @@ tick 42. One miss: the spread was expected on both sides of tick 43, as at
 width 1 where the closed loop ran later than the battery; all 14 off-mode
 commits are earlier and none is on tick 44. Pinned in
 `eval/pit/tests/test_paper_numbers.py::test_aim_width2_sweep`.
+
+## Aim scene, target width 3 (recorded 2026-12-11, before `aim_sweep.py --target-width 3`)
+
+**Question.** Widths 1 and 2 put the Sonnet 4.6 judge's modal commit 4.9 and
+4.7 ticks past the window's near edge. Two points separate "a fixed number of
+ticks" from "a fixed fraction of the window"; they do not show the offset is
+constant. Does it hold at a third width? The 3-tile target is a 34.94-tick
+window, in-window ticks 33..67 (tick 33 is 0.47 ticks past the near edge).
+
+- Constant offset: the commit is again 4.5 to 5 ticks in, which is tick 37
+  (4.47 ticks, `δ = 0.13`), or tick 38 (5.47) if it runs a tick late; the
+  cliff is at `D = 30/31` (`r = 0.86/0.89`).
+- Offset growing with the target (anything between the two earlier readings):
+  a later commit and a cliff further in. The width-1 fraction, `δ = 0.41`,
+  would be tick 47 and a cliff near `D = 20`.
+
+**What the battery says** (`battery_aim_high_w3.json`, 103 frames × 3
+samples, run 2026-12-11): 0/3 on ticks 33 and 34, 1/3 on tick 35, 3/3 on
+every tick 36..64, 2/3 on tick 65, 0/3 on ticks 66 and 67, no FIRE outside
+the window. Through `analyze.commit_first_passage` with the two-consecutive
+rule: tick 36 with probability 1/3 and tick 37 with probability 2/3.
+
+**What width 2 taught** (`battery_aim_high_w2_t36-45_n30.json`, 30 samples
+on ticks 36..45, run 2026-12-11 after the width-2 sweep): the early commits
+that sweep's prediction missed are per-frame rates a 3-sample battery cannot
+resolve (ticks 40 and 41 fire 8/30 and 7/30, not 1/3 and 0/3). The dense
+rates expect 4.5 / 12.3 / 55.2 commits on ticks 41 / 42 / 43 against 4 / 9 /
+58 observed (and 1 on tick 40). So here, too, expect the spread on the early
+side of the mode only.
+
+**Prediction for the 72-episode sweep** (delays 0, 12, 18, 20, 22, 24, 26,
+28, 29, 30, 31, 33; six seeds each):
+
+- Commits: all in-window, mode tick 37, the rest on ticks 35 and 36; none
+  later than tick 37. Between a third and a half of episodes off the mode.
+- Hits: 6/6 at each of the ten delays through `D = 30` (`r = 0.86`). At
+  `D = 31` (`r = 0.89`) only commits on tick 36 or earlier hit: 1 to 3 of 6.
+  At `D = 33` (`r = 0.94`) only commits on tick 34 or earlier hit: 0/6.
+  61 to 63 hits of 72; `r*` between 0.85 and 0.90.
+- Every episode obeys hit iff `33 <= commit tick + D <= 67`.
+
+**What would count against it.** A modal commit on tick 39 or later (6.5 or
+more ticks in), or any miss at `D <= 28`, would mean the offset grows with
+the target. A modal commit on tick 35 or earlier would mean it shrinks.
+Out-of-window commits would mean the prompt does not transfer to this
+target, and the sweep would not test the question.

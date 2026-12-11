@@ -754,3 +754,47 @@ def test_aim_width2_sweep():
 
     assert band(0, 29) == (3.7, 0) and band(40, 41) == (13.8, 77) and band(42, 43) == (5.5, 2)
     assert round(max(x for t in (40, 41) for x in lat[t]), 1) == 29.7
+
+
+def test_aim_width2_dense_battery():
+    # PREDICTIONS.md, "What width 2 taught": 30 samples on ticks 36-45 of the
+    # 2-tile scene, run after its sweep. The early commits the 3-sample
+    # battery could not see are per-frame rates of about a quarter.
+    from eval.pit.analyze import commit_first_passage
+    R = os.path.join(DATA, "..", "realmodel")
+    dense = json.load(open(os.path.join(R, "battery_aim_high_w2_t36-45_n30.json")))
+    assert [x["tick"] for x in dense] == list(range(36, 46)) and all(x["n"] == 30 == len(x["raw"]) for x in dense)
+    assert {x["tick"]: x["jump"] for x in dense} == {36: 0, 37: 0, 38: 0, 39: 0, 40: 8, 41: 7, 42: 30, 43: 30, 44: 30, 45: 30}
+    base = json.load(open(os.path.join(R, "battery_aim_high_w2.json")))
+    by_tick = {x["tick"]: x for x in dense}
+    merged = [by_tick.get(x["tick"], x) for x in base]
+    dist, never = commit_first_passage([x["jump"] / x["n"] for x in merged], k=2)
+    assert never == 0 and {t: round(72 * m, 1) for t, m in dist.items()} == {41: 4.5, 42: 12.3, 43: 55.2}
+    rows = _rows(os.path.join("..", "realmodel", "sonnet_aim_sweep_w2.jsonl"))
+    obs = {t: sum(r["decision_tick"] == t for r in rows) for t in (40, 41, 42, 43)}
+    assert obs == {40: 1, 41: 4, 42: 9, 43: 58}
+    delays = sorted({r["delay"] for r in rows})
+    pred = sum(6 * sum(m for t, m in dist.items() if 39 <= t + d <= 61) for d in delays)
+    assert round(pred, 1) == 55.8 and sum(r["cleared"] for r in rows) == 55
+
+
+def test_aim_width3_battery_prediction():
+    # PREDICTIONS.md, recorded before the width-3 aim sweep: what the 3-tile
+    # battery says and the commit distribution it implies.
+    from eval.pit.analyze import commit_first_passage
+    path = os.path.join(DATA, "..", "realmodel", "battery_aim_high_w3.json")
+    b = json.load(open(path))
+    assert len(b) == 103 and all(x["n"] == 3 for x in b) and [x["tick"] for x in b] == list(range(103))
+    assert [x["tick"] for x in b if x["in_window"]] == list(range(33, 68))
+    assert {x["tick"]: x["jump"] for x in b if x["in_window"] and x["jump"] < 3} == {33: 0, 34: 0, 35: 1, 65: 2, 66: 0, 67: 0}
+    assert not any(x["jump"] for x in b if not x["in_window"])
+    dist, never = commit_first_passage([x["jump"] / x["n"] for x in b], k=2)
+    assert never == 0 and {t: round(m, 3) for t, m in dist.items()} == {36: 0.333, 37: 0.667}
+    w_lo, w_hi, omega = -1.7455, -1.3961, 0.01
+    assert round((w_hi - w_lo) / omega, 2) == 34.94
+    assert [round((b[t]["aim"] - w_lo) / omega, 2) for t in (33, 37, 38)] == [0.47, 4.47, 5.47]
+    assert round((b[37]["aim"] - w_lo) / (w_hi - w_lo), 2) == 0.13
+    grid = [0, 12, 18, 20, 22, 24, 26, 28, 29, 30, 31, 33]
+    pred = {d: round(6 * sum(m for t, m in dist.items() if 33 <= t + d <= 67), 1) for d in grid}
+    assert all(pred[d] == 6.0 for d in grid[:10]) and pred[31] == 2.0 and pred[33] == 0
+    assert [round(omega * d / (w_hi - w_lo), 2) for d in (20, 28, 30, 31, 33)] == [0.57, 0.80, 0.86, 0.89, 0.94]
