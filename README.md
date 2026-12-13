@@ -121,7 +121,7 @@ for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real fig_aim_width; do
   uv run --python 3.12 --with matplotlib --with numpy --with scipy python eval/pit/realmodel/$f.py
 done
 
-# tests (7 shell + 58 pytest, incl. a regression suite pinning every paper number to the data)
+# tests (7 shell + 60 pytest, incl. a regression suite pinning every paper number to the data)
 ( cd raycaster && for t in tests/*.sh; do uv run --no-project --python 3.12 bash "$t"; done )
 KEEN_BIN=raycaster/build/keen-raycaster \
   uv run --python 3.12 --with pillow --with pytest --with numpy --with scipy --with matplotlib \

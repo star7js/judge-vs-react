@@ -8,8 +8,9 @@ from the model; the r axis from D.
 
 Resumable: (delay, seed) pairs already in the output file are skipped.
 
-Usage: python3 boundary_sweep.py [--pilot N] [--workers K] [--out PATH]
-Requires ANTHROPIC_API_KEY.
+Usage: python3 boundary_sweep.py [--pilot N] [--workers K] [--out PATH] [--model ID]
+Requires ANTHROPIC_API_KEY, or OPENAI_API_KEY when --model is an OpenAI id
+(e.g. gpt-6.2-sol; see judge_api.py).
 """
 import argparse
 import json
@@ -43,7 +44,7 @@ FOG = 0.0   # overridden by --fog
 
 
 def run_one(job):
-    delay, seed, fog, model = job
+    delay, seed, fog, model, effort = job
     wid = os.getpid()
     os.environ["KEEN_AGENT_SOCK"] = f"/tmp/keen_sweep_sock_{wid}"
     latency_log = f"/tmp/keen_sweep_lat_{wid}.jsonl"
@@ -53,11 +54,17 @@ def run_one(job):
     t0 = time.time()
     try:
         row = rv.run_vlm_episode(BINARY, cfg, backend="vision", model=model,
-                                 latency_log=latency_log, frame_out=frame_out)
+                                 latency_log=latency_log, frame_out=frame_out,
+                                 agent_extra=["--effort", effort])
     except RuntimeError as exc:
         return {"delay": delay, "seed": seed, "error": str(exc)[:300]}
-    row["n_calls"] = (sum(1 for _ in open(latency_log))
-                      if os.path.exists(latency_log) else 0)
+    calls = [json.loads(l) for l in open(latency_log)] if os.path.exists(latency_log) else []
+    row["n_calls"] = len(calls)
+    # Per-call log, as the aim sweeps have: [px, latency_s, action]. The
+    # committed Claude pit sweeps predate it.
+    row["n_retried_calls"] = sum(1 for c in calls if c.get("retries"))
+    row["call_log"] = [[c["px"], c["latency_s"], c["action"]] for c in calls]
+    row["effort"] = effort
     row["wall_s"] = round(time.time() - t0, 1)
     return row
 
@@ -74,19 +81,25 @@ def main():
                     help="comma-separated delay grid override (default: the paper's 12 delays)")
     ap.add_argument("--model", default=MODEL,
                     help="judge model (default the S5 judge; e.g. claude-haiku-4-5-20251001)")
+    ap.add_argument("--effort", default="high",
+                    help="thinking/reasoning effort for the judge (default high, the S5 judge's)")
     ap.add_argument("--out", default=None,
                     help="output JSONL (default: {sonnet|haiku|...}_boundary_sweep.jsonl, or _fog{F}.jsonl for fog > 0)")
     a = ap.parse_args()
 
     delays = [int(x) for x in a.delays.split(",")] if a.delays else DELAYS
     seeds = [int(x) for x in a.seeds.split(",")] if a.seeds else SEEDS
-    short = a.model.split("-")[1]   # claude-sonnet-4-6 -> sonnet
+    sys.path.insert(0, str(HERE))
+    import judge_api
+    short = judge_api.model_tag(a.model)   # claude-sonnet-4-6 -> sonnet; gpt-6.2-sol stays whole
+    if a.effort != "high":
+        short += f"_{a.effort}"
     out_path = Path(a.out) if a.out else HERE / (
         f"{short}_boundary_sweep.jsonl" if a.fog == 0 else f"{short}_boundary_sweep_fog{a.fog:.0f}.jsonl")
     if a.pilot:
-        grid = [(0, s, a.fog, a.model) for s in range(1, a.pilot + 1)]
+        grid = [(0, s, a.fog, a.model, a.effort) for s in range(1, a.pilot + 1)]
     else:
-        grid = [(d, s, a.fog, a.model) for d in delays for s in seeds]
+        grid = [(d, s, a.fog, a.model, a.effort) for d in delays for s in seeds]
 
     done = set()
     if out_path.exists():

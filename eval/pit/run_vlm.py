@@ -79,9 +79,12 @@ def run_vlm_episode(
     `ollama` backend needs no key (local server); the `model` is passed
     through to `pit_agent.py` for both `vision` and `ollama`.
     """
-    if backend == "vision" and not os.environ.get("ANTHROPIC_API_KEY"):
+    # The vision backend's key depends on the model's vendor: OpenAI ids
+    # (gpt-..., see realmodel/judge_api.py) need OPENAI_API_KEY.
+    key = "OPENAI_API_KEY" if (model or "").startswith(("gpt-", "chat", "o1", "o3", "o4")) else "ANTHROPIC_API_KEY"
+    if backend == "vision" and not os.environ.get(key):
         raise RuntimeError(
-            "run_vlm_episode(backend='vision') requires the ANTHROPIC_API_KEY "
+            f"run_vlm_episode(backend='vision') requires the {key} "
             "environment variable to be set."
         )
 

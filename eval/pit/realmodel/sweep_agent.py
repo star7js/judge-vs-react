@@ -24,7 +24,12 @@ import argparse
 import json
 import os
 import socket
+import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import judge_api  # noqa: E402
 
 SOCK = os.environ.get("KEEN_AGENT_SOCK", "/tmp/keen_ray_agent.sock")
 
@@ -86,14 +91,15 @@ def rules_decide(st: dict) -> bool:
 _RETRIES = {"last": 0}
 
 
-def _create_with_retry(client, **kwargs):
-    """Retry API calls with backoff. The sim clock is decoupled from
-    wall-clock, so blocking here is free; a dead agent mid-episode is not."""
+def _ask_with_retry(client, model, effort, b64, prompt) -> str:
+    """Ask the judge once, retrying API errors with backoff. The sim clock is
+    decoupled from wall-clock, so blocking here is free; a dead agent
+    mid-episode is not. Works for either vendor (judge_api picks by model)."""
     delay_s = 2.0
     _RETRIES["last"] = 0
     for attempt in range(10):
         try:
-            return client.messages.create(**kwargs)
+            return judge_api.ask(client, model, effort, b64, prompt)[0]
         except Exception as exc:
             _RETRIES["last"] = attempt + 1
             if attempt == 9:
@@ -103,18 +109,14 @@ def _create_with_retry(client, **kwargs):
             time.sleep(delay_s)
             delay_s = min(delay_s * 2, 60.0)
 
-def thinking_kwargs(model: str, effort: str = "high") -> dict:
-    """Per-model thinking configuration. Haiku 4.5 predates adaptive thinking
-    and takes a token budget (effort does not apply); the 4.6+ models take
-    adaptive thinking at `effort` (the S5 judge uses high)."""
-    if model.startswith("claude-haiku-4-5"):
-        return {"thinking": {"type": "enabled", "budget_tokens": 2048}, "max_tokens": 4096}
-    return {"thinking": {"type": "adaptive"}, "output_config": {"effort": effort}, "max_tokens": 1500}
+# Kept under its old name: the batteries import it from here.
+thinking_kwargs = judge_api.thinking_kwargs
 
 
 def make_vision_decider(frame_path: str, model: str, latency_log: str | None = None,
                         effort: str = "high", task: str = "pit"):
-    """Build a decide(st)->bool backed by Claude vision. Frame comes from disk
+    """Build a decide(st)->bool backed by a vision model (Claude, or an OpenAI
+    model when the id says so; see judge_api). Frame comes from disk
     (the game's --frame-out), never from pit_dist — the view is the only input.
 
     If `latency_log` is set, appends one JSON line per vision decision:
@@ -122,14 +124,13 @@ def make_vision_decider(frame_path: str, model: str, latency_log: str | None = N
     import base64
     import io
 
-    import anthropic
     from PIL import Image
 
-    # ANTHROPIC_API_KEY from the environment. A vision call takes 2-12 s;
-    # 60 s bounds a hung connection (the SDK default is 600 s), and
-    # max_retries=0 so every retry goes through _create_with_retry and is
+    # The vendor's key comes from the environment. A vision call takes
+    # 2-12 s; 60 s bounds a hung connection (the SDK default is 600 s), and
+    # SDK retries are off so every retry goes through _ask_with_retry and is
     # counted in the latency log.
-    client = anthropic.Anthropic(timeout=60.0, max_retries=0)
+    client = judge_api.make_client(model)
     prompt, fire_word = TASKS[task]
     print(f"[pit-agent] vision model={model} effort={effort} task={task} frame={frame_path}", flush=True)
 
@@ -148,21 +149,8 @@ def make_vision_decider(frame_path: str, model: str, latency_log: str | None = N
         b64 = base64.standard_b64encode(buf.getvalue()).decode("utf-8")
 
         t0 = time.time()
-        resp = _create_with_retry(
-            client,
-            model=model,
-            **thinking_kwargs(model, effort),
-            messages=[{
-                "role": "user",
-                "content": [
-                    {"type": "image", "source": {
-                        "type": "base64", "media_type": "image/png", "data": b64}},
-                    {"type": "text", "text": prompt},
-                ],
-            }],
-        )
+        text = _ask_with_retry(client, model, effort, b64, prompt).strip().upper()
         dt = time.time() - t0
-        text = "".join(b.text for b in resp.content if b.type == "text").strip().upper()
         jump = fire_word in text
         print(f"  [vision] {dt:4.2f}s px={st['px']:.2f} -> {text!r}"
               f"{'  *** JUMP ***' if jump else ''}", flush=True)

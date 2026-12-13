@@ -888,3 +888,63 @@ def test_aim_modal_commit_is_the_fifth_in_window_tick_at_every_width():
         rows = _rows(os.path.join("..", "realmodel", name))
         tk = [r["decision_tick"] for r in rows]
         assert max(set(tk), key=tk.count) == first_in[w] + 4
+
+
+def _realmodel_module(name):
+    import importlib.util
+    path = os.path.join(DATA, "..", "realmodel", f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_judge_api_routes_by_model_id():
+    # The vendor-neutral judge call: which SDK, which key, which request.
+    j = _realmodel_module("judge_api")
+    assert j.provider_of("claude-sonnet-4-6") == "anthropic" and j.provider_of("claude-haiku-4-5-20251001") == "anthropic"
+    assert j.provider_of("gpt-6.2-sol") == "openai" and j.provider_of("gpt-6-luna") == "openai"
+    assert j.key_env("gpt-6.2-sol") == "OPENAI_API_KEY" and j.key_env("claude-sonnet-4-6") == "ANTHROPIC_API_KEY"
+    # File-name tags: the Claude sweeps keep the names they were committed under.
+    assert j.model_tag("claude-sonnet-4-6") == "sonnet" and j.model_tag("claude-haiku-4-5-20251001") == "haiku"
+    assert j.model_tag("gpt-6.2-sol") == "gpt-6.2-sol"
+    # The Anthropic request is the one every committed sweep was made with.
+    a = j.anthropic_request("claude-sonnet-4-6", "high", "QUJD", "prompt")
+    assert a["thinking"] == {"type": "adaptive"} and a["output_config"] == {"effort": "high"} and a["max_tokens"] == 1500
+    assert [c["type"] for c in a["messages"][0]["content"]] == ["image", "text"]
+    assert a["messages"][0]["content"][0]["source"] == {"type": "base64", "media_type": "image/png", "data": "QUJD"}
+    h = j.anthropic_request("claude-haiku-4-5-20251001", "high", "QUJD", "prompt")
+    assert h["thinking"] == {"type": "enabled", "budget_tokens": 2048} and "output_config" not in h
+    # The OpenAI request: Responses API, image first, same prompt, effort passed through.
+    o = j.openai_request("gpt-6.2-sol", "high", "QUJD", "prompt")
+    assert sorted(o) == ["input", "model", "reasoning"] and o["reasoning"] == {"effort": "high"}
+    assert o["input"][0]["content"] == [
+        {"type": "input_image", "image_url": "data:image/png;base64,QUJD"},
+        {"type": "input_text", "text": "prompt"},
+    ]
+
+    class _Resp:
+        output_text = "yes\nJUMP"
+        usage = type("U", (), {"input_tokens": 11, "output_tokens": 5})()
+
+    class _Client:
+        def __init__(self): self.responses = self
+        def create(self, **kw): self.seen = kw; return _Resp()
+
+    c = _Client()
+    assert j.ask(c, "gpt-6.2-sol", "low", "QUJD", "p") == ("yes\nJUMP", {"input_tokens": 11, "output_tokens": 5})
+    assert c.seen["reasoning"] == {"effort": "low"}
+
+
+def test_pit_forecast_reproduces_the_committed_judges():
+    # The pre-sweep forecast used for a new judge, checked on the judges that
+    # have sweeps: it must agree with the battery-prediction table.
+    m = _realmodel_module("predict_from_battery")
+    here = os.path.join(DATA, "..", "realmodel")
+    f = m.pit_forecast(json.load(open(os.path.join(here, "battery_v4_high.json"))))
+    assert {t: (x, round(p, 2)) for t, (x, p) in f["commit"].items()} == {91: (8.94, 1.0)}
+    assert (round(f["cleared"], 1), f["n"], round(f["early_of_n"], 1)) == (42.0, 72, 0.0)
+    assert (f["last_full_delay"], f["first_zero_delay"]) == (16, 17)
+    h = m.pit_forecast(json.load(open(os.path.join(here, "battery_v4_high_fog0_haiku.json"))))
+    assert list(h["commit"]) == [93] and round(h["cleared"], 1) == 30.0
+    assert (h["last_full_delay"], h["first_zero_delay"]) == (14, 15)
