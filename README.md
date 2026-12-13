@@ -57,7 +57,12 @@ The judgment never changed; only the clock did.
   The sweep: 58/72 commits on tick 43, 6/6 at every delay through `D = 18`,
   1/6 at `D = 19`, 0/12 beyond, 55 hits, `r* = 0.81`. The commit is 4.7
   ticks in at width 2 against 4.9 at width 1, so the lateness is a number of
-  ticks; `δ` halves and the cliff moves out from 0.65.
+  ticks; `δ` halves and the cliff moves out from 0.65. A third width, called
+  the same way on 2026-12-11, holds it: 48/72 commits on tick 37 (4.5 ticks
+  in), 6/6 at all ten delays through `D = 30`, 4/6 at `D = 31`, 0/6 at
+  `D = 33`, 64 hits, `r* = 0.89`. The modal commit is the fifth in-window
+  tick at all three widths. Both predictions missed the direction of the
+  off-mode commits.
 - **The offline battery predicts the sweep:** from a three-sample frame
   battery and the commit rule alone, the modal commit comes out exact for
   both judges on the clear pit and within two ticks elsewhere, and the
@@ -111,12 +116,12 @@ cmake -B raycaster/build -S raycaster && cmake --build raycaster/build
 # regenerate the figures + fits from the committed data
 KEEN_BIN=raycaster/build/keen-raycaster \
   uv run --python 3.12 --with matplotlib --with numpy --with scipy python -m eval.pit.analyze
-# ...and the real-model figures (fig_realmodel*, fig_clock, fig_firstpassage, fig_aim_real)
-for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real; do
+# ...and the real-model figures (fig_realmodel*, fig_clock, fig_firstpassage, fig_aim_real, fig_aim_width)
+for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real fig_aim_width; do
   uv run --python 3.12 --with matplotlib --with numpy --with scipy python eval/pit/realmodel/$f.py
 done
 
-# tests (7 shell + 53 pytest, incl. a regression suite pinning every paper number to the data)
+# tests (7 shell + 58 pytest, incl. a regression suite pinning every paper number to the data)
 ( cd raycaster && for t in tests/*.sh; do uv run --no-project --python 3.12 bash "$t"; done )
 KEEN_BIN=raycaster/build/keen-raycaster \
   uv run --python 3.12 --with pillow --with pytest --with numpy --with scipy --with matplotlib \

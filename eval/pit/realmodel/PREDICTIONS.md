@@ -106,3 +106,34 @@ more ticks in), or any miss at `D <= 28`, would mean the offset grows with
 the target. A modal commit on tick 35 or earlier would mean it shrinks.
 Out-of-window commits would mean the prompt does not transfer to this
 target, and the sweep would not test the question.
+
+**Result** (`sonnet_aim_sweep_w3.jsonl`, finished 2026-12-12):
+
+| | predicted | observed |
+|---|---|---|
+| commits in-window | all | 72/72 |
+| modal commit | tick 37 | tick 37 (48/72) |
+| off the mode | a third to a half | 24/72 |
+| spread | ticks 35 and 36, none later than 37 | ticks 36, 38, 39 (16, 7, 1); none on 35 |
+| hits through `D = 30` | 6/6 each | 6/6 at all ten delays |
+| hits at `D = 31` | 1 to 3 of 6 | 4/6 |
+| hits at `D = 33` | 0/6 | 0/6 |
+| total | 61 to 63 of 72 | 64/72 |
+| `r*` | 0.85 to 0.90 | 0.89 |
+| hit iff `33 <= commit tick + D <= 67` | every episode | every episode |
+
+The constant offset holds at a third width: the modal commit is 4.47 ticks
+past the near edge, against 4.71 and 4.88, while the window triples; `δ` is
+0.13 and the cliff is between `D = 30` and `D = 33`. None of the outcomes
+named as counting against it occurred (modal commit on tick 39 or later, a
+miss at `D <= 28`, a modal commit on tick 35 or earlier, out-of-window
+commits). At all three widths the modal commit is the fifth in-window tick
+(45→49, 39→43, 33→37).
+
+Two misses, both about the spread. Eight commits were later than tick 37,
+where the prediction said none, and none was on tick 35. So the direction of
+the off-mode commits is not something these batteries predict: later than
+the battery at width 1, earlier only at width 2, both sides here. And
+`D = 31` had 4 hits where 1 to 3 were expected, because four of its six
+episodes happened to commit on tick 36; that is the extra hit in the total.
+Pinned in `eval/pit/tests/test_paper_numbers.py::test_aim_width3_sweep`.

@@ -32,6 +32,9 @@ AIM_IN = lambda t: 45 <= t <= 55
 # The same scene with a 2-tile target (--aim-target-width 2): ticks 39..61.
 AIM_W2_HIT = lambda t, d: 39 <= t + d <= 61
 AIM_W2_IN = lambda t: 39 <= t <= 61
+# ...and with a 3-tile target (--aim-target-width 3): ticks 33..67.
+AIM_W3_HIT = lambda t, d: 33 <= t + d <= 67
+AIM_W3_IN = lambda t: 33 <= t <= 67
 
 CASES = [
     ("Sonnet 4.6, pit, clear", "battery_v4_high.json", "sonnet_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
@@ -39,6 +42,7 @@ CASES = [
     ("Haiku 4.5, pit, clear", "battery_v4_high_fog0_haiku.json", "haiku_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
     ("Sonnet 4.6, aim scene", "battery_aim_high.json", "sonnet_aim_sweep.jsonl", AIM_HIT, AIM_IN),
     ("Sonnet 4.6, aim scene, 2-tile target", "battery_aim_high_w2.json", "sonnet_aim_sweep_w2.jsonl", AIM_W2_HIT, AIM_W2_IN),
+    ("Sonnet 4.6, aim scene, 3-tile target", "battery_aim_high_w3.json", "sonnet_aim_sweep_w3.jsonl", AIM_W3_HIT, AIM_W3_IN),
 ]
 
 

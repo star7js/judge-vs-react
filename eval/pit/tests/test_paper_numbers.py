@@ -598,6 +598,7 @@ def test_battery_predicts_sweeps():
         "Haiku 4.5, pit, clear": (93, 93, 0, 11, 30.0, 26),
         "Sonnet 4.6, aim scene": (47, 49, 0, 0, 36.7, 37),
         "Sonnet 4.6, aim scene, 2-tile target": (43, 43, 0, 0, 54.0, 55),
+        "Sonnet 4.6, aim scene, 3-tile target": (37, 37, 0, 0, 62.0, 64),
         "Sonnet 4.6, aim scene, dense battery": (49, 49, 0, 0, 37.9, 37),
     }
     # The dense battery (30 samples on ticks 40-57) puts weight on all five
@@ -798,3 +799,92 @@ def test_aim_width3_battery_prediction():
     pred = {d: round(6 * sum(m for t, m in dist.items() if 33 <= t + d <= 67), 1) for d in grid}
     assert all(pred[d] == 6.0 for d in grid[:10]) and pred[31] == 2.0 and pred[33] == 0
     assert [round(omega * d / (w_hi - w_lo), 2) for d in (20, 28, 30, 31, 33)] == [0.57, 0.80, 0.86, 0.89, 0.94]
+
+
+def test_aim_width3_sweep():
+    # Paragraph "The lateness is a number of ticks...", third width: the
+    # sweep PREDICTIONS.md called on 2026-12-11, finished 2026-12-12.
+    # 72/72 commits in-window on ticks 36-39 (48 on 37, 4.5 ticks into the
+    # 34.94-tick window, delta = 0.13); 6/6 at each of the ten delays through
+    # D = 30, 4/6 at D = 31, 0/6 at D = 33; 64 hits; r* = 0.89; every episode
+    # hits iff 33 <= commit tick + D <= 67.
+    from eval.pit.analyze import delay_sweep_expectation, ratio, transition_fit
+    rows = _rows(os.path.join("..", "realmodel", "sonnet_aim_sweep_w3.jsonl"))
+    assert len(rows) == 72 and len({(r["delay"], r["seed"]) for r in rows}) == 72
+    assert all(r["target_width"] == 3 and r["effort"] == "high" and r["model"] == "claude-sonnet-4-6" for r in rows)
+    assert all(r["in_window"] == 1 for r in rows) and sum(r["cleared"] for r in rows) == 64
+    w_lo, w_hi, omega = rows[0]["w_lo"], rows[0]["w_hi"], rows[0]["speed"]
+    assert round((w_hi - w_lo) / omega, 2) == 34.94
+    ticks = {}
+    for r in rows:
+        ticks[r["decision_tick"]] = ticks.get(r["decision_tick"], 0) + 1
+    assert ticks == {36: 16, 37: 48, 38: 7, 39: 1}
+    by_delay = {}
+    for r in rows:
+        c = by_delay.setdefault(r["delay"], [0, 0])
+        c[0] += r["cleared"]; c[1] += 1
+    assert sorted(by_delay) == [0, 12, 18, 20, 22, 24, 26, 28, 29, 30, 31, 33]
+    assert all(by_delay[d] == [6, 6] for d in (0, 12, 18, 20, 22, 24, 26, 28, 29, 30))
+    assert by_delay[31] == [4, 6] and by_delay[33] == [0, 6]
+    # At D = 31 only commits on tick 36 or earlier hit: four did.
+    assert sorted((r["decision_tick"], r["cleared"]) for r in rows if r["delay"] == 31) == \
+        [(36, 1)] * 4 + [(37, 0)] * 2
+    assert all(r["cleared"] == (33 <= r["decision_tick"] + r["delay"] <= 67) for r in rows)
+    assert all(r["cleared"] == (w_lo <= r["decision_x"] + omega * r["delay"] <= w_hi) for r in rows)
+    fit = transition_fit([ratio(r, source="delay") for r in rows], [r["cleared"] for r in rows])
+    assert round(fit["r_star"], 2) == 0.89 and 0.85 <= fit["r_star"] <= 0.90     # the predicted band
+    xs = [r["decision_x"] for r in rows]
+    x_mode = max(set(xs), key=xs.count)
+    assert round((x_mode - w_lo) / (w_hi - w_lo), 2) == 0.13       # delta
+    assert round((w_hi - x_mode) / (w_hi - w_lo), 2) == 0.87       # cliff from the modal commit
+    assert round((x_mode - w_lo) / omega, 1) == 4.5                # ticks into the window
+    e = delay_sweep_expectation(rows, sorted(by_delay), per_delay=6, speed=omega, w_lo=w_lo, x_hi=w_hi)
+    assert round(e["expected"], 1) == 60.6
+    assert all(r["n_calls"] == r["decision_tick"] + 1 for r in rows)
+    assert sum(r["n_calls"] for r in rows) == 2729
+    # Scoring PREDICTIONS.md. Held: all in-window, mode 37, a third off the
+    # mode, 6/6 through D = 30, 0/6 at D = 33, r* in band, the landing rule.
+    assert sum(n for t, n in ticks.items() if t != 37) == 24
+    # Missed: "none later than tick 37" (eight were), "the rest on ticks 35
+    # and 36" (none on 35), 1 to 3 of 6 at D = 31 (four), 61 to 63 hits (64).
+    assert sum(n for t, n in ticks.items() if t > 37) == 8 and 35 not in ticks
+    # None of the outcomes named as counting against a constant offset.
+    assert max(ticks, key=ticks.get) < 39 and all(by_delay[d][0] == 6 for d in by_delay if d <= 28)
+    # The stall is on the frames before the battery turns unanimous (36).
+    lat = {}
+    for r in rows:
+        for t, c in enumerate(r["call_log"]):
+            lat.setdefault(t, []).append(c[1])
+    assert sum(1 for v in lat.values() for x in v if x > 60.0) == 13
+
+    def band(lo, hi):
+        v = [x for t in range(lo, hi + 1) for x in lat[t] if x <= 60.0]
+        return round(statistics.median(v), 1), round(100 * sum(x > 10 for x in v) / len(v))
+
+    assert band(0, 29) == (3.2, 0) and band(34, 35) == (10.4, 57) and band(38, 39) == (4.3, 0)
+    assert [band(t, t)[0] for t in (34, 35, 36, 37)] == [9.6, 11.7, 8.6, 5.2]
+    assert round(max(x for t in (34, 35) for x in lat[t] if x <= 60.0), 1) == 27.6
+
+
+def test_aim_modal_commit_is_the_fifth_in_window_tick_at_every_width():
+    # Widths 1, 2, 3: first in-window tick 45 / 39 / 33, modal commit
+    # 49 / 43 / 37, i.e. four ticks later each time, while the window goes
+    # from 11.76 to 34.94 ticks and r* from 0.65 to 0.89.
+    import importlib.util
+    path = os.path.join(DATA, "..", "realmodel", "fig_aim_width.py")
+    spec = importlib.util.spec_from_file_location("fig_aim_width", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    s = mod.summaries()
+    assert sorted(s) == [1, 2, 3]
+    assert [round(s[w]["width_ticks"], 2) for w in (1, 2, 3)] == [11.76, 23.42, 34.94]
+    assert [s[w]["mode_offset"] for w in (1, 2, 3)] == [4.88, 4.71, 4.47]
+    assert [round(s[w]["delta"], 2) for w in (1, 2, 3)] == [0.41, 0.20, 0.13]
+    assert [round(s[w]["r_star"], 2) for w in (1, 2, 3)] == [0.65, 0.81, 0.89]
+    assert [s[w]["hits"] for w in (1, 2, 3)] == [37, 55, 64]
+    assert all(s[w]["in_window"] == 72 for w in s)
+    first_in = {1: 45, 2: 39, 3: 33}
+    for w, name in mod.SWEEPS.items():
+        rows = _rows(os.path.join("..", "realmodel", name))
+        tk = [r["decision_tick"] for r in rows]
+        assert max(set(tk), key=tk.count) == first_in[w] + 4
