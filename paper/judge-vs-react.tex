@@ -629,8 +629,9 @@ both halves of the sweep (16 and 17 of 36). We do not know why.
 \caption{Each sweep predicted from its judge's offline battery alone (three
 samples per frame, two-consecutive commit rule, independent frames), against
 the 72-episode closed-loop sweep. Pit ticks 91 and 93 are $x = 8.94$ and
-$9.08$. The last row is the two-tile target taken up at the end of this
-section; its prediction was committed before its sweep.}
+$9.08$. The last two rows are the two- and three-tile targets taken up at
+the end of this section; their predictions were committed before their
+sweeps.}
 \label{tab:battery}
 \begin{tabular}{lrrrrrr}
 \toprule
@@ -642,6 +643,7 @@ Sonnet 4.6, pit, fog 1 (\S\ref{sec:fog}) & 89 & 90 & 48 & 35 & 44.7 & 41 \\
 Haiku 4.5, pit, clear (\S\ref{sec:haiku}) & 93 & 93 & 0 & 11 & 30.0 & 26 \\
 Sonnet 4.6, aiming scene & 47 & 49 & 0 & 0 & 36.7 & 37 \\
 Sonnet 4.6, aiming scene, 2-tile target & 43 & 43 & 0 & 0 & 54.0 & 55 \\
+Sonnet 4.6, aiming scene, 3-tile target & 37 & 37 & 0 & 0 & 62.0 & 64 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -692,8 +694,7 @@ tick 42; all 72 episodes obey hit iff $39 \le t + D \le 61$, and
 Eq.~\ref{eq:sweep} on the commit distribution predicts 55.6. The modal
 commit is 4.7 ticks past the near edge on the two-tile target against 4.9
 on the one-tile target, while $\delta$ halves from 0.41 to 0.20 and the
-cliff moves from 0.65 to 0.81. Two widths separate the two readings; they
-do not fix the form of the dependence. The prediction was wrong in one
+cliff moves from 0.65 to 0.81. The prediction was wrong in one
 respect: we expected the closed loop to spread later than the battery, as
 it did at width 1, and all 14 off-mode commits are earlier, on frames where
 the battery saw one FIRE in nine samples (ticks 39--41). The stall moved
@@ -702,6 +703,50 @@ in-window frames the battery mostly does not fire on (1/3 and 0/3), with
 77\% of calls over 10\,s and a maximum of 29.7\,s, against 3.7\,s on
 ticks 0--29 and 5.5\,s on ticks 42--43. (Four calls above the 60\,s
 timeout, all on ticks 30--39, are excluded.)
+
+Two widths separate the two readings; they do not show the offset is
+constant. A three-tile target ($2h = 0.3494$\,rad, a 34.94-tick window,
+ticks 33--67) tests that, again with the prompt unchanged and a prediction
+committed first (\code{PREDICTIONS.md}, 2026-12-11, from a 309-call
+battery): modal commit on tick 37, 4.5 ticks in ($\delta = 0.13$); 6/6 at
+each of the ten delays through $D = 30$ ($r = 0.86$), 1 to 3 of 6 at
+$D = 31$, 0/6 at $D = 33$; $\rstar$ between 0.85 and 0.90. A modal commit
+on tick 39 or later, or any miss at $D \le 28$, was named as the outcome
+that would mean the offset grows with the target. The sweep (12 delays
+$\times$ 6 seeds; 2{,}729 judged frames) has all 72 commits in the window:
+tick 37 in 48 episodes, 36 in 16, 38 in 7 and 39 in 1. The judge hits
+\textbf{6/6 at each of the ten delays through $D = 30$, 4/6 at $D = 31$
+and 0/6 at $D = 33$}, 64 of 72, with $\rstar = 0.89$, and all 72 episodes
+obey hit iff $33 \le t + D \le 67$ (Fig.~\ref{fig:aimwidth}). Across the
+three widths the window goes from 11.76 to 34.94 ticks and the modal commit
+from 4.9 to 4.7 to 4.5 ticks past the near edge; it is the fifth in-window
+tick every time (ticks 49, 43 and 37, with the window opening on 45, 39 and
+33). So $\delta$ falls as $1/W$, 0.41, 0.20, 0.13, and the cliff moves out,
+0.65, 0.81, 0.89: for this judge the cost of committing late is a fixed
+number of ticks, and how much of the real-time budget that takes depends on
+how long the window is. The prediction missed on the spread again. It
+allowed no commit later than tick 37 and there were eight; with four of the
+six $D = 31$ episodes committing on tick 36, that cell came out 4/6 and the
+total one above the predicted 61 to 63. The off-mode commits ran later than
+the battery at width 1, earlier at width 2 and both ways here, so a
+three-sample battery fixes the mode and not the direction of the spread.
+The stall is here too, on the frames before the battery turns unanimous at
+tick 36: the median call takes 9.6 and 11.7\,s on ticks 34 and 35 (57\%
+over 10\,s, maximum 27.6\,s) against 3.2\,s on ticks 0--29 and 4.3\,s
+on ticks 38--39. (Thirteen calls above the 60\,s timeout are excluded.)
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\linewidth]{fig_aim_width.png}
+  \caption{The Sonnet~4.6 aiming judge at three target widths, 72 episodes
+  each. Left: fraction of hits per delay against $r$; the cliff moves out
+  as the target widens ($\rstar = 0.65$, 0.81, 0.89). Right: commit
+  position in ticks past the window's near edge against the window's width
+  (marker area is the number of episodes). The modal commit stays between
+  4.5 and 4.9 ticks (dashed) while the window triples; a fixed fraction of
+  the window would follow the dotted line.}
+  \label{fig:aimwidth}
+\end{figure}
 
 \begin{figure}[h]
   \centering
@@ -1070,8 +1115,8 @@ deliberates when the frame is ambiguous.
 \begin{itemize}
   \item \textbf{The real-model sweeps (\S\ref{sec:real}, \S\ref{sec:fog},
     \S\ref{sec:haiku}, \S\ref{sec:aimreal}) are two models at one pit width
-    and two fog levels, and one of them on one further scene at two target
-    widths.} Both judges use a revised prompt (the latency-battery prompt
+    and two fog levels, and one of them on one further scene at three
+    target widths.} Both judges use a revised prompt (the latency-battery prompt
     elicits no JUMPs near the window from any hosted model) plus a
     two-consecutive-JUMP commit rule, developed against and validated on the
     same 108 approach frames the sweep draws from --- a judge tuned to this
@@ -1147,7 +1192,7 @@ sweeps (default grid and the 1-tick \code{oracle\_edge\_sweep.jsonl}), the aim
 sweep, and the real-model sweep
 (\code{eval/pit/realmodel/}: driver, revised judge, 108-frame battery
 validation, the 72-episode JSONL, the fog-1 battery and 72-episode fog
-sweep, and the aiming scene's batteries and its 72-episode sweeps at two target widths) and the API perception battery (\code{run\_perception\_api.py},
+sweep, and the aiming scene's batteries and its 72-episode sweeps at three target widths) and the API perception battery (\code{run\_perception\_api.py},
 \code{perception\_judgments\_v2.jsonl}) are committed. The local-VLM paths
 (Ollama) and the Claude subagent judges run without an API key; the hosted-API
 latency numbers and the real-model sweep required one.

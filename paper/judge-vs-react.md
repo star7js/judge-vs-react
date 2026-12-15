@@ -510,11 +510,13 @@ frames predict, 33 against 21.8 on the last tick, in both halves of the sweep
 | Haiku 4.5, pit, clear (§4.6) | 93 / 93 | 0 / 11 | 30.0 / 26 |
 | Sonnet 4.6, aiming scene | 47 / 49 | 0 / 0 | 36.7 / 37 |
 | Sonnet 4.6, aiming scene, 2-tile target | 43 / 43 | 0 / 0 | 54.0 / 55 |
+| Sonnet 4.6, aiming scene, 3-tile target | 37 / 37 | 0 / 0 | 62.0 / 64 |
 
 (Each sweep predicted from its judge's offline battery alone: three samples per
 frame, two-consecutive commit rule, independent frames. Pit ticks 91 and 93 are
-`x = 8.94` and 9.08. The last row is the two-tile target taken up at the end
-of this section; its prediction was committed before its sweep.)
+`x = 8.94` and 9.08. The last two rows are the two- and three-tile targets
+taken up at the end of this section; their predictions were committed before
+their sweeps.)
 
 **The judge deliberates on the same kind of frame.** The sweep is blocking, so
 latency costs nothing in it, but every call's latency was logged, and it is not
@@ -566,8 +568,7 @@ hit at `D = 19` is the episode that committed on tick 42; all 72 episodes obey
 hit iff `39 ≤ t + D ≤ 61`, and the sweep equation on the commit distribution
 predicts 55.6. The modal commit is 4.7 ticks past the near edge on the
 two-tile target against 4.9 on the one-tile target, while `δ` halves from 0.41
-to 0.20 and the cliff moves from 0.65 to 0.81. Two widths separate the two
-readings; they do not fix the form of the dependence. The prediction was wrong
+to 0.20 and the cliff moves from 0.65 to 0.81. The prediction was wrong
 in one respect: we expected the closed loop to spread later than the battery,
 as it did at width 1, and all 14 off-mode commits are earlier, on frames where
 the battery saw one FIRE in nine samples (ticks 39–41). The stall moved with
@@ -575,6 +576,43 @@ the window. The median call takes 13.8 s on ticks 40–41, two in-window frames
 the battery mostly does not fire on (1/3 and 0/3), with 77% of calls over 10 s
 and a maximum of 29.7 s, against 3.7 s on ticks 0–29 and 5.5 s on ticks 42–43.
 (Four calls above the 60 s timeout, all on ticks 30–39, are excluded.)
+
+Two widths separate the two readings; they do not show the offset is constant.
+A three-tile target (`2h = 0.3494` rad, a 34.94-tick window, ticks 33–67)
+tests that, again with the prompt unchanged and a prediction committed first
+(`PREDICTIONS.md`, 2026-12-11, from a 309-call battery): modal commit on tick
+37, 4.5 ticks in (`δ = 0.13`); 6/6 at each of the ten delays through `D = 30`
+(`r = 0.86`), 1 to 3 of 6 at `D = 31`, 0/6 at `D = 33`; `r*` between 0.85 and
+0.90. A modal commit on tick 39 or later, or any miss at `D ≤ 28`, was named
+as the outcome that would mean the offset grows with the target. The sweep (12
+delays × 6 seeds; 2,729 judged frames) has all 72 commits in the window: tick
+37 in 48 episodes, 36 in 16, 38 in 7 and 39 in 1.
+
+| `D` | 0 | 12 | 18 | 20 | 22 | 24 | 26 | 28 | 29 | 30 | 31 | 33 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `r` | 0.00 | 0.34 | 0.52 | 0.57 | 0.63 | 0.69 | 0.74 | 0.80 | 0.83 | 0.86 | 0.89 | 0.94 |
+| predicted | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 1–3/6 | 0/6 |
+| hits | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 6/6 | 4/6 | 0/6 |
+
+The judge hits **6/6 at each of the ten delays through `D = 30`, 4/6 at
+`D = 31` and 0/6 at `D = 33`**, 64 of 72, with `r* = 0.89`, and all 72 episodes
+obey hit iff `33 ≤ t + D ≤ 67` (Fig. `fig_aim_width.png`). Across the three
+widths the window goes from 11.76 to 34.94 ticks and the modal commit from 4.9
+to 4.7 to 4.5 ticks past the near edge; it is the fifth in-window tick every
+time (ticks 49, 43 and 37, with the window opening on 45, 39 and 33). So `δ`
+falls as `1/W`, 0.41, 0.20, 0.13, and the cliff moves out, 0.65, 0.81, 0.89:
+for this judge the cost of committing late is a fixed number of ticks, and how
+much of the real-time budget that takes depends on how long the window is. The
+prediction missed on the spread again. It allowed no commit later than tick 37
+and there were eight; with four of the six `D = 31` episodes committing on
+tick 36, that cell came out 4/6 and the total one above the predicted 61 to
+63. The off-mode commits ran later than the battery at width 1, earlier at
+width 2 and both ways here, so a three-sample battery fixes the mode and not
+the direction of the spread. The stall is here too, on the frames before the
+battery turns unanimous at tick 36: the median call takes 9.6 and 11.7 s on
+ticks 34 and 35 (57% over 10 s, maximum 27.6 s) against 3.2 s on ticks 0–29
+and 4.3 s on ticks 38–39. (Thirteen calls above the 60 s timeout are
+excluded.)
 
 ### 4.8 The judge's own latency through the boundary — Fig. `fig_clock.png`
 
@@ -840,8 +878,8 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 ## 6. Limitations
 
 - **The real-model sweeps (§4.2, §4.5, §4.6, §4.7) are two models at one pit
-  width and two fog levels, and one of them on one further scene at two target
-  widths.** Both judges use a revised prompt (the latency-battery
+  width and two fog levels, and one of them on one further scene at three
+  target widths.** Both judges use a revised prompt (the latency-battery
   prompt elicits no JUMPs near the window from any hosted model) plus a
   two-consecutive-JUMP commit rule, developed against and validated on the
   same 108 approach frames the sweep draws from — a judge tuned to this
@@ -965,6 +1003,7 @@ Action-repeat is a compute/cost lever, not a latency fix.
 - `../eval/pit/figures/fig_firstpassage.png` — §4.3, the final judge's per-frame JUMP rate on all 108 approach frames, and the probability that a per-frame false-JUMP rate fires somewhere over the 90-frame approach under single-JUMP vs. two-consecutive commit rules.
 - `../eval/pit/figures/fig_realmodel_haiku.png` — §4.6, two judges through the same grid (Sonnet 4.6 vs Haiku 4.5): in-window fits r* 1.05 vs 0.96, commit histograms, far-field early commits.
 - `../eval/pit/figures/fig_aim_real.png` — §4.7, the Sonnet judge on the rendered aiming scene: outcome vs r (all 72 commits in-window, r*=0.65 against 1.05 on the pit, cliff predicted from the modal commit at 0.59) the commit-position histogram (five ticks, mode 4.9 ticks into the 11.76-tick window), and per-call latency by frame (median 3.7 s far from the window, 11.7 s on the five frames around its near edge).
+- `../eval/pit/figures/fig_aim_width.png` — §4.7, the aiming judge at three target widths: hits per delay against r (r* = 0.65, 0.81, 0.89) and commit position against window width (modal commit 4.9, 4.7, 4.5 ticks past the near edge while the window goes from 11.76 to 34.94 ticks).
 - `../eval/pit/figures/fig_clock.png` — §4.8, the judge's own latency through the boundary: outcome vs r from emulated real-time delay, fraction cleared per clock period, and per-call latency vs frame position (the deliberation stall on x ∈ [7.9, 8.4]); the low-effort sweep overlaid in red.
 - `../eval/pit/figures/fig_perception_v2.png` — §4.9, perception axis through the API (neutral vs cue prompt × clear vs fog, 3 hosted models + local Qwen2.5-VL 7B, n=100 per cell). `fig_perception.png` is the retracted subagent-judged pilot, kept for the record.
 - `../eval/pit/figures/fig_latency.png` — §4.10, real per-model decision latency vs. the time budget at this sim speed, 5 models: hosted Haiku/Sonnet/Opus (r≈4–6) and local Qwen/llama3.2-vision (r≈31/47); all past the ≈270ms budget.
