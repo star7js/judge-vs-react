@@ -137,3 +137,53 @@ the battery at width 1, earlier only at width 2, both sides here. And
 `D = 31` had 4 hits where 1 to 3 were expected, because four of its six
 episodes happened to commit on tick 36; that is the extra hit in the total.
 Pinned in `eval/pit/tests/test_paper_numbers.py::test_aim_width3_sweep`.
+
+## A second vendor on the pit: GPT-6.2 Sol (recorded 2026-12-17, before `boundary_sweep.py --model gpt-6.2-sol`)
+
+**Question.** Every judge so far is a Claude model. Does a judge from
+another vendor, given the same prompt, image and commit rule, obey the same
+commit-offset law, and does it show the deliberation stall?
+
+**What the battery says** (`battery_v4_high_fog0_gpt-6.2-sol.json`, the 108
+pit frames × 3 samples at fog 0, reasoning effort high, run 2026-12-13
+through `judge_api.py`; 324 calls):
+
+- It answers JUMP on 0/3 at every frame through `x = 8.94` and 3/3 at every
+  frame from `x = 9.01`. No JUMP anywhere before the window (0 of 276
+  answers), where Sonnet's battery has 3 and Haiku's 6. Every answer is one
+  of two strings, `tiles / WAIT` and `black / JUMP`.
+- `x = 8.94` is inside the window (`w_lo = 8.921`) and it says WAIT there,
+  as Haiku does; Sonnet says JUMP from `x = 8.87`, one frame before the
+  window.
+- Latency is flat: median 1.3 s per call overall, 1.4 s on the frames around
+  the window's near edge (`x` 8.6 to 9.1), maximum 4.8 s. About 7 output
+  tokens per call.
+
+Through `analyze.commit_first_passage` with the two-consecutive rule
+(`predict_from_battery.py --battery ...`): a commit on tick 93, `x = 9.08`,
+with probability 1.0. That is Haiku's modal commit, two ticks after
+Sonnet's.
+
+**Prediction for the 72-episode sweep** (delays 0, 4, 8, 12, 14, 15, 16,
+17, 18, 20, 24, 31; six seeds each):
+
+- Commits: mode `x = 9.08`, in at least 66 of 72 episodes. At most 2 early
+  (pre-window) commits, against 9 for Sonnet and 11 for Haiku: the battery
+  has no stray JUMP for a first-passage error to start from. Any off-mode
+  commit is more likely one tick late (`x = 9.15`) than early.
+- Hits: 6/6 at each delay through `D = 14` (`r = 0.91`), 0/6 from `D = 15`
+  (`r = 0.97`); 30 of 72, within 2; `r*` between 0.91 and 0.97. This is
+  where Haiku's cliff is (0.96), and below Sonnet's (1.05).
+- Every episode obeys clear iff `8.921 <= x_c + 0.07 D <= 10.065`.
+- No deliberation stall. The median call on the frames from `x = 8.80` to
+  `x = 9.01` is under twice the median on frames before `x = 8.0`, and
+  fewer than 5% of calls on those frames exceed 10 s. (For Sonnet on the
+  aim scene the ratio is about 3 and 71% exceed 10 s.)
+
+**What would count against it.** A modal commit other than `x = 9.08`; a
+cliff anywhere but between `D = 14` and `D = 15`; more than 5 early commits;
+an episode that breaks the landing rule. A stall (median near the edge at
+least twice the far-field median) would mean the stall is not specific to
+Claude's thinking; its absence, which is what the battery predicts, would
+mean the paper's stall result has to be stated as a property of the Claude
+judges and not of slow judges in general.
