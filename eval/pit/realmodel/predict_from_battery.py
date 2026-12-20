@@ -43,6 +43,7 @@ CASES = [
     ("Sonnet 4.6, pit, clear", "battery_v4_high.json", "sonnet_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
     ("Sonnet 4.6, pit, fog 1", "battery_v4_high_fog1.json", "sonnet_boundary_sweep_fog1.jsonl", PIT_HIT, PIT_IN),
     ("Haiku 4.5, pit, clear", "battery_v4_high_fog0_haiku.json", "haiku_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
+    ("GPT-6.2 Sol, pit, clear", "battery_v4_high_fog0_gpt-6.2-sol.json", "gpt-6.2-sol_boundary_sweep.jsonl", PIT_HIT, PIT_IN),
     ("Sonnet 4.6, aim scene", "battery_aim_high.json", "sonnet_aim_sweep.jsonl", AIM_HIT, AIM_IN),
     ("Sonnet 4.6, aim scene, 2-tile target", "battery_aim_high_w2.json", "sonnet_aim_sweep_w2.jsonl", AIM_W2_HIT, AIM_W2_IN),
     ("Sonnet 4.6, aim scene, 3-tile target", "battery_aim_high_w3.json", "sonnet_aim_sweep_w3.jsonl", AIM_W3_HIT, AIM_W3_IN),

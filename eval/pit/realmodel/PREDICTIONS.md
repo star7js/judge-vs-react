@@ -187,3 +187,29 @@ least twice the far-field median) would mean the stall is not specific to
 Claude's thinking; its absence, which is what the battery predicts, would
 mean the paper's stall result has to be stated as a property of the Claude
 judges and not of slow judges in general.
+
+**Result** (`gpt-6.2-sol_boundary_sweep.jsonl`, run 2026-12-17):
+
+| | predicted | observed |
+|---|---|---|
+| modal commit | `x = 9.08`, in at least 66 of 72 | `x = 9.08` in 72/72 |
+| early commits | at most 2 | 0 |
+| hits through `D = 14` | 6/6 each | 6/6 at all five delays |
+| hits from `D = 15` | 0/6 each | 0/6 at all seven delays |
+| total | 30 of 72, within 2 | 30/72 |
+| `r*` | 0.91 to 0.97 | 0.94 |
+| landing rule | every episode | every episode |
+| stall: median on `x` 8.80 to 9.01 vs before 8.0 | under 2× | 1.12 s vs 1.10 s |
+| stall: calls over 10 s on those frames | under 5% | 1 of 288 |
+
+Every line held, and nothing named as counting against it occurred. The
+sweep is the battery repeated 72 times: on all 6,768 frames the judge said
+WAIT before `x = 9.01` and JUMP from it, with no retries.
+
+So the commit-offset law holds for a judge from a second vendor, at the
+commit its battery gave. The stall does not: this judge's latency is flat
+at about 1.1 s across the approach and it is not wrong on the frames where
+the Sonnet judge deliberates or, at low effort, misjudges. The stall, and
+the trade between stalling and misjudging, are therefore results about the
+Sonnet judge and not about the task. Pinned in
+`eval/pit/tests/test_paper_numbers.py::test_gpt_boundary_sweep`.

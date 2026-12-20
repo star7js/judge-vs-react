@@ -60,7 +60,11 @@ in 58/72 episodes and clears 8/72. In real time the budget is the longest
 latency on the approach, the longest one falls on the hardest frame, and
 effort trades that stall for a first-passage failure on the same frames.
 The stall recurs on the aiming scene, on the frames around the window's
-near edge (median 11.7\,s against 3.7\,s).
+near edge (median 11.7\,s against 3.7\,s). A judge from a second vendor,
+GPT-6.2~Sol, obeys the same landing rule at the commit its battery predicted
+(30/72, as forecast before the sweep), but answers every frame in a flat
+1.1\,s and neither stalls nor misjudges, so the stall is the Sonnet
+judge's and not the task's.
 
 The apparatus reduces an episode to one decision, labels it in- or
 out-of-window from the sim's own dynamics, and injects a control delay $D$ so
@@ -137,7 +141,10 @@ it:
     the same grid: a step at $\rstar = 0.96$, two ticks earlier than
     Sonnet's because it commits two ticks later; its early commits are
     far-field first-passage errors that no delay can rescue; 26/72, as
-    Eq.~\ref{eq:sweep} predicts from its commit distribution.
+    Eq.~\ref{eq:sweep} predicts from its commit distribution. A third
+    judge from a second vendor, GPT-6.2~Sol, commits where Haiku does in
+    72/72 episodes with no early commits, clears 30/72 as its battery
+    predicted, and shows no deliberation stall.
   \item \textbf{The same judge on a second scene (\S\ref{sec:aimreal}).}
     Sonnet~4.6 on a rendered aiming task, through the same kind of delay
     grid: every commit is inside the window, but one to five ticks into it,
@@ -552,6 +559,55 @@ far-field commits, not a different timing law.
   \label{fig:haiku}
 \end{figure}
 
+\paragraph{A third judge, from a second vendor.} Both judges above are
+Claude models. We ran the same grid with OpenAI's GPT-6.2~Sol at reasoning
+effort high: same prompt, same frames, same two-consecutive commit rule,
+the only change being the API the image and prompt are sent to
+(\code{judge\_api.py}). Its 108-frame battery ($\times 3$) is the cleanest
+of the three: JUMP on 0/3 at every frame through $x = 8.94$ and 3/3 at
+every frame from $x = 9.01$, no JUMP before the window where Sonnet's
+battery has 3 and Haiku's 6. From that battery we recorded a forecast
+before the sweep (\code{PREDICTIONS.md}, 2026-12-17): every commit at
+$x = 9.08$, at most 2 early; 6/6 through $D = 14$ and 0/6 from $D = 15$;
+30 of 72; $\rstar$ between 0.91 and 0.97; and no deliberation stall. The
+sweep (72 episodes, 6{,}768 judged frames, no retries) is that forecast
+exactly. All \textbf{72/72 commits are at $x = 9.08$}, Haiku's modal
+commit, two ticks after Sonnet's; the judge clears \textbf{6/6 at each
+delay through $D = 14$ ($r = 0.91$) and 0/6 at each delay from $D = 15$
+($r = 0.97$)}, 30/72, with $\rstar = 0.94$ (Fig.~\ref{fig:gpt}, left);
+all 72 episodes obey the landing rule. It made no error of either kind:
+on every one of the 6{,}768 frames it answered WAIT before $x = 9.01$ and
+JUMP from it, so it has none of Sonnet's 9 or Haiku's 11 early commits.
+The commit-offset law therefore holds for a judge from a second vendor,
+with the cliff where its commit puts it, $(x_{hi} - x_c)/W = 0.91$ plus the
+tick grid.
+
+The stall does not carry over. GPT-6.2~Sol's latency is flat across the
+approach: a median 1.10\,s on frames before $x = 8.0$ and 1.12\,s on the
+frames from $x = 8.80$ to $9.01$ (90th percentile 1.54\,s; 1 of 288 calls
+over 10\,s), where the Sonnet judge takes 10--32\,s
+(Fig.~\ref{fig:gpt}, right). It also spends almost nothing deliberating,
+about 7 output tokens per call in the battery. So on this task there is a
+judge that is neither slow on the hard frames nor wrong on them, and the
+stall of \S\ref{sec:clock}, with its trade against misjudgment at low
+effort, is a property of how the Sonnet judge reaches its answer, not of
+the frames or the task. We did not run a clock sweep for this judge; with
+a flat 1.1\,s latency the arithmetic of \S\ref{sec:clock} predicts its
+real-time boundary from the commit rule alone.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\linewidth]{fig_realmodel_gpt.png}
+  \caption{Three judges from two vendors through the same grid. Left:
+  fraction of in-window commits cleared at each delay; GPT-6.2~Sol (green)
+  steps where Haiku does ($\rstar = 0.94$ and $0.96$), two ticks before
+  Sonnet ($1.05$), with no early commits. Right: every GPT-6.2~Sol call's
+  latency against the frame it judged, log scale, with the per-frame
+  median; it is flat through the frames at the window's near edge, where
+  the Sonnet judge stalls.}
+  \label{fig:gpt}
+\end{figure}
+
 \subsection{The same judge on a second scene}\label{sec:aimreal}
 
 Everything above is one scene. To see whether the commit-offset account
@@ -641,6 +697,7 @@ sweep & battery & sweep & battery & sweep & battery & sweep \\
 Sonnet 4.6, pit, clear (\S\ref{sec:real}) & 91 & 91 & 0 & 9 & 42.0 & 41 \\
 Sonnet 4.6, pit, fog 1 (\S\ref{sec:fog}) & 89 & 90 & 48 & 35 & 44.7 & 41 \\
 Haiku 4.5, pit, clear (\S\ref{sec:haiku}) & 93 & 93 & 0 & 11 & 30.0 & 26 \\
+GPT-6.2 Sol, pit, clear (\S\ref{sec:haiku}) & 93 & 93 & 0 & 0 & 30.0 & 30 \\
 Sonnet 4.6, aiming scene & 47 & 49 & 0 & 0 & 36.7 & 37 \\
 Sonnet 4.6, aiming scene, 2-tile target & 43 & 43 & 0 & 0 & 54.0 & 55 \\
 Sonnet 4.6, aiming scene, 3-tile target & 37 & 37 & 0 & 0 & 62.0 & 64 \\
@@ -885,7 +942,9 @@ a narrow band where the first-passage term and the timing term, which pull
 in opposite directions as the clock changes, both happen to be survivable.
 Effort does not move the judge along the timing axis; it trades the stall
 for the first-passage failure, and in real time neither judge is viable at
-the native clock.
+the native clock. That trade is this judge's. GPT-6.2~Sol on the same
+frames (\S\ref{sec:haiku}) answers in a flat 1.1\,s and is wrong on none
+of them.
 
 \begin{figure}[h]
   \centering
@@ -1059,13 +1118,14 @@ better cue: no amount of time helps a judge that answers WAIT on every frame
 (Qwen). A timing failure wants a slower clock: a judge that commits a
 fraction $\delta$ of the window past its leading edge is viable iff
 $r < 1 - \delta$, plus the same-tick tolerance. We measured that law on
-three judges and two scenes. On the pit the oracle and the Sonnet judge
-commit at the leading edge ($\delta \approx 0.02$) and sit at
-$\rstar \approx 1.05$; Haiku commits two ticks later and sits at $0.96$
-(\S\ref{sec:haiku}). On the aiming scene the same Sonnet judge commits a
+four judges from two vendors, on two scenes. On the pit the oracle and the
+Sonnet judge commit at the leading edge ($\delta \approx 0.02$) and sit at
+$\rstar \approx 1.05$; Haiku and GPT-6.2~Sol commit two ticks later and
+sit at $0.96$ and $0.94$ (\S\ref{sec:haiku}). On the aiming scene the same Sonnet judge commits a
 modal 4.9 ticks into an 11.8-tick window ($\delta = 0.41$) and sits at
-$0.65$; on a target twice as wide it commits 4.7 ticks into a 23.4-tick
-window ($\delta = 0.20$) and sits at $0.81$ (\S\ref{sec:aimreal}). The
+$0.65$; on targets two and three times as wide it commits 4.7 and 4.5
+ticks into 23.4- and 34.9-tick windows ($\delta = 0.20$, $0.13$) and sits
+at $0.81$ and $0.89$ (\S\ref{sec:aimreal}). The
 location of a real
 judge's cliff is set by where it commits, not by how good it is, and the
 shape of its transition by the spread of its commit point: Eq.~\ref{eq:sweep}
@@ -1079,8 +1139,8 @@ is predicted to within one episode from its commit distribution, and past
 the boundary the only survivors are misjudgments that the delay happened to
 carry into the window. A benchmark that reports a score cannot tell a good
 judge from a lucky one; a per-episode decomposition into commit position and
-delay can, because every one of the 288 injected-delay episodes in this
-paper, on either scene, obeys the one rule $w_{lo} \le x_c + vD \le x_{hi}$.
+delay can, because every one of the 504 injected-delay episodes in this
+paper, on either scene and from either vendor, obeys the one rule $w_{lo} \le x_c + vD \le x_{hi}$.
 
 In real time the arithmetic is harsher, and \S\ref{sec:clock} measures how.
 With the judge's own latency in the loop the window must hold $k$ latencies
@@ -1094,10 +1154,13 @@ both scenes are the ones at the window's near edge
 (\S\ref{sec:aimreal}). On the pit it is the one just before the window
 opens: the high-effort judge answers in 2.6\,s
 everywhere else and deliberates for 10--32\,s there, walking into the pit
-while it thinks. Taking the deliberation away does not help, because the
-same frames are then misjudged instead (54\% false JUMP at low effort, 58/72
-early commits). Effort moves the judge between two failures on the same few
-frames; it does not move it along the timing axis.
+while it thinks. For this judge, taking the deliberation away does not
+help, because the same frames are then misjudged instead (54\% false JUMP
+at low effort, 58/72 early commits). Effort moves it between two failures
+on the same few frames; it does not move it along the timing axis. The
+coupling is not forced by the task: GPT-6.2~Sol answers all 6{,}768 of its
+frames correctly in a flat 1.1\,s (\S\ref{sec:haiku}) and has neither
+failure. What every judge keeps is its commit offset.
 
 That coupling is the paper's practical lesson. In the apparatus the two
 axes are separable, and a pausable or turn-based deployment converts every
@@ -1114,9 +1177,9 @@ deliberates when the frame is ambiguous.
 
 \begin{itemize}
   \item \textbf{The real-model sweeps (\S\ref{sec:real}, \S\ref{sec:fog},
-    \S\ref{sec:haiku}, \S\ref{sec:aimreal}) are two models at one pit width
-    and two fog levels, and one of them on one further scene at three
-    target widths.} Both judges use a revised prompt (the latency-battery prompt
+    \S\ref{sec:haiku}, \S\ref{sec:aimreal}) are three models from two
+    vendors at one pit width, one of them at two fog levels and on one
+    further scene at three target widths.} All three judges use a revised prompt (the latency-battery prompt
     elicits no JUMPs near the window from any hosted model) plus a
     two-consecutive-JUMP commit rule, developed against and validated on the
     same 108 approach frames the sweep draws from --- a judge tuned to this

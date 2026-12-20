@@ -40,6 +40,13 @@ The judgment never changed; only the clock did.
   1.05, 24/24 then 0/31); its early commits are far-field first-passage
   errors no delay can rescue; 26/72, as the sweep equation predicts from its
   commit distribution.
+- **A judge from a second vendor:** OpenAI's GPT-6.2 Sol through the same
+  grid, same prompt and commit rule, called from its battery before the sweep
+  (`PREDICTIONS.md`): 72/72 commits at `x = 9.08`, 6/6 through `D = 14`,
+  0/6 from `D = 15`, 30/72, `r* = 0.94`, exactly as forecast. It was wrong on
+  none of 6,768 frames and its latency is flat at 1.1 s, with no slowdown at
+  the window's edge. So the commit-offset law holds across vendors, and the
+  deliberation stall below is the Sonnet judge's, not the task's.
 - **The same judge on a second scene:** Sonnet 4.6 on a rendered aiming
   task commits inside the window in 72/72 episodes, but one to five ticks
   into a 12-tick window (mode 4.9 ticks, `δ = 0.41`), so its cliff sits at
@@ -121,7 +128,7 @@ for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real fig_aim_width; do
   uv run --python 3.12 --with matplotlib --with numpy --with scipy python eval/pit/realmodel/$f.py
 done
 
-# tests (7 shell + 60 pytest, incl. a regression suite pinning every paper number to the data)
+# tests (7 shell + 61 pytest, incl. a regression suite pinning every paper number to the data)
 ( cd raycaster && for t in tests/*.sh; do uv run --no-project --python 3.12 bash "$t"; done )
 KEEN_BIN=raycaster/build/keen-raycaster \
   uv run --python 3.12 --with pillow --with pytest --with numpy --with scipy --with matplotlib \
