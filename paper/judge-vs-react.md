@@ -1027,6 +1027,18 @@ GPT-5.2. None of
 these judges was told its delay; whether one can lead the cue by a stated amount is
 untested.
 
+There is a plain reason to expect exact judges to be late ones. A sentence's
+next word is equally right whenever it arrives; an action is right only if it
+lands in time. These models were trained on the first kind of problem. What
+each returns is the correct description of the frame it was shown, and on a
+static benchmark that is all correctness means. In closed loop the world has
+moved `vD` by the time the answer acts, so the right answer to "what is true
+in this frame" is the wrong answer to "what should be done now", and the
+better a judge is at the first question, the more exactly it is late. We offer
+this as a reading of the results, not as one of them: we did not vary
+training, and the test it points to, a judge told its delay and asked the
+second question, is the one we have not run.
+
 That coupling is the paper's practical lesson. In the apparatus the two axes
 are separable, and a pausable or turn-based deployment converts every
 slow-but-accurate model we measured from failing to viable with no change to
