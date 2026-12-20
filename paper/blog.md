@@ -219,6 +219,9 @@ half of them, jumps early in 58 of 72 episodes, and clears 8. The frames that
 stall the careful judge are the frames that fool the fast one. Effort doesn't
 buy you time; it trades one failure for the other on the same few frames.
 
+(That is true of this model. A model from another company, further down, does
+neither, which changes what this section means.)
+
 ## The same model, a different scene
 
 All of that is one scene. So we went back to the aiming task and rendered it
@@ -275,12 +278,87 @@ frame-by-frame answers say it should, 33 times on the last of the five frames
 where the check expects about 22. Something about answering frame after frame
 in sequence makes it wait, and we don't know what.
 
-The next prediction is already written down, in
-[`PREDICTIONS.md`](../eval/pit/realmodel/PREDICTIONS.md): double the width of
-the target and the check says the model still fires about five frames in,
-which would move the cliff out to roughly `r = 0.8`. That sweep hasn't been
-run yet. The prediction is committed first so the git history shows the
-order.
+After that we started writing the prediction down first, in
+[`PREDICTIONS.md`](../eval/pit/realmodel/PREDICTIONS.md), and committing it
+before the sweep so the git history shows the order.
+
+## Late by five frames, however wide the target
+
+The aiming result left a question open. The model fired five frames into a
+twelve-frame window. Is it late by five frames, or late by 40% of whatever
+window it is given? Those sound alike and predict different things. Make the
+target twice as wide: if the lateness is a fraction, the cliff stays put near
+`r = 0.6`; if it is five frames, those five frames are now a fifth of the
+window and the cliff moves out to about `r = 0.8`.
+
+The offline check on the wider target said five frames. So that was the
+prediction, written down, and then the sweep: the model's most common commit
+was 4.7 frames in and the cliff landed at **r\* = 0.81**. We did it once more
+at three times the width, same procedure: 4.5 frames in, cliff at
+**r\* = 0.89**.
+
+![the aiming judge at three target widths](../eval/pit/figures/fig_aim_width.png)
+
+| target | window | most common commit | cleared | cliff |
+|---|---|---|---|---|
+| 1 tile | 12 frames | 4.9 frames in | 37 of 72 | 0.65 |
+| 2 tiles | 23 frames | 4.7 frames in | 55 of 72 | 0.81 |
+| 3 tiles | 35 frames | 4.5 frames in | 64 of 72 | 0.89 |
+
+At all three widths it commits on the fifth frame inside the window. The
+window tripled and the lateness didn't move. So this model's cost for being
+careful is a fixed number of frames, and how much that hurts depends entirely
+on how long the window is. A slow, wide target forgives it; a narrow one
+doesn't.
+
+Both predictions got the commit frame and the cliff right, and both got one
+thing wrong, the same thing: which way the stragglers would fall. At double
+width I expected the odd episodes to commit later than the check, and they
+committed earlier. At triple width I allowed for none later, and there were
+eight. Three looks per frame tell you where the model usually fires. They
+don't tell you which side its exceptions land on.
+
+## A model from another company
+
+Every judge so far was a Claude model, which leaves an obvious objection: maybe
+all of this is how Claude models behave and nothing more. So we ran the pit
+again with OpenAI's GPT-6.2 Sol. Same prompt, same frames, same say-it-twice
+rule; the only thing that changed was which API the picture was sent to.
+
+Its offline check was the cleanest of the lot. WAIT on every frame up to one
+point, JUMP on every frame after it, three for three, with not a single stray
+"jump" anywhere on the approach. From that we wrote the prediction down: it
+will commit on the same frame every time, the frame Haiku favours, two after
+Sonnet's; it will clear everything up to a delay of 14 frames and nothing
+after; 30 of 72. And one more line, because the check showed it answering in
+about a second on every frame: it will not stall.
+
+![three judges from two vendors](../eval/pit/figures/fig_realmodel_gpt.png)
+
+The sweep was the prediction, exactly. All 72 episodes committed on the same
+frame. It cleared **30 of 72**, with the cliff at **r\* = 0.94**, where that
+commit puts it. Across 6,768 frames it did not give one wrong answer.
+
+So the rule holds for a model from a different company: find where the judge
+commits, and you know where its cliff is.
+
+The stall does not hold. On the frames where Sonnet thinks for 10 to 32
+seconds, GPT-6.2 Sol answers in 1.1, the same as everywhere else, and it is
+right. It doesn't trade the stall for mistakes the way low-effort Sonnet
+did; it has neither. Which means the stall I was so pleased to find is a fact
+about how one model reaches its answer, not a law about careful models. What
+survives is narrower and more useful: you can't know whether a model stalls
+from its average latency. You have to measure it frame by frame, on the frames
+where the answer is about to change.
+
+One more thing fell out of this, and it is my favourite. GPT-6.2 Sol never
+made a mistake and scored **30**. Sonnet jumped early nine times and scored
+**41**. Sonnet says "jump" a frame or two before the black has literally
+reached the bottom of the screen, where the prompt says to look. That is
+technically wrong, and it buys two extra frames of slack against the delay.
+When your actions land late, the judge that anticipates beats the judge that
+is exactly right, and any test that grades frame by frame would rank them the
+other way round.
 
 ## Why it matters
 
@@ -297,7 +375,15 @@ the time, the model can judge.
 
 And when you measure one, measure *when* it commits, not only whether it is
 right. A model that is right every time but five frames into a twelve-frame
-window has already spent 40% of its time budget.
+window has already spent 40% of its time budget. You can find that out
+offline, for a few hundred calls, before you run anything in a loop: four
+times now the cheap check has called the cliff in advance.
+
+Scores will not tell you any of this. The same model scored 41 in clear
+weather and in fog for opposite reasons, and the model that never erred
+scored below the one that jumped the gun. If actions land late, being a
+little early is worth more than being exactly right, which is roughly what
+nervous systems worked out a long time ago.
 
 ---
 
