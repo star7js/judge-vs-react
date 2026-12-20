@@ -514,6 +514,15 @@ exact reading of the cue is the later one. The forecasts for the five judges
 without sweeps are forecasts; §4.7 is the evidence that such forecasts land
 within a few episodes.
 
+A larger model changes none of this. Run once on the same battery, outside the
+two runs above and with no prediction recorded, Anthropic's two larger current
+models give the same answers as those five on every frame: Opus 5.5 in a
+median 1.8 s with 47 reasoning tokens per call, Fable 5.2 in 0.8 s with 105
+reasoning tokens across all 387 calls, the fastest of the ten. Neither slows
+before the flip (1.6 s and 0.8 s on the band), neither gave a JUMP before the
+window, and both are forecast at 30. On this task there is nothing left for a
+more capable judge to see; what limits the score is when the cue becomes true.
+
 ### 4.7 The same judge on a second scene — Fig. `fig_aim_real.png`
 
 Everything above is one scene. To see whether the commit-offset account

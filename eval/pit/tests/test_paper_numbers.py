@@ -1039,7 +1039,9 @@ def test_generation_batteries():
     runs = {}
     for run in ("generations", "generations_run2"):
         runs[run] = {name: (g.summarize(bat), bat) for _, name, _, _, bat in g.load(g.HERE / run)}
-        assert len(runs[run]) == 8 and all(s["calls"] == 387 for s, _ in runs[run].values())
+        # generations/ also holds the two larger models, run once
+        assert len(runs[run]) == (10 if run == "generations" else 8)
+        assert all(s["calls"] == 387 for s, _ in runs[run].values())
     r1, r2 = runs["generations"], runs["generations_run2"]
     S = lambda name: r2[name][0]
     # The table: flip frame, stray JUMPs, far and pre medians, calls over 10 s.
@@ -1076,6 +1078,15 @@ def test_generation_batteries():
     fc = {n: round(g.forecast(bat), 1) for n, (_, bat) in r2.items()}
     assert fc == {"Sonnet 4.6": 41.0, "Sonnet 5": 30.7, "Sonnet 5.5": 30.0, "Haiku 4.5": 25.6,
                   "Haiku 5.5": 30.0, "GPT-5.2": 36.0, "GPT-5.6 Sol": 30.0, "GPT-6.2 Sol": 30.0}
+    # Two larger Claude models, run once: the same answers, no stall, forecast 30.
+    for name, (far, pre, think_total) in {"Opus 5.5": (1.8, 1.6, 18727), "Fable 5.2": (0.8, 0.8, 105)}.items():
+        s, bat = r1[name]
+        assert tail(bat) == (False,) + (True,) * 16 and s["early"] == 0 and s["pre_over_5s"] == 0, name
+        assert (round(s["far_s"], 1), round(s["pre_s"], 1), s["think_total"]) == (far, pre, think_total), name
+        assert round(g.forecast(bat), 1) == 30.0
+    assert round(r1["Opus 5.5"][0]["far_think"]) == 47
+    med_all = {n: sorted(x for b in bat for x in b["latency_s"])[193] for n, (_, bat) in r1.items()}
+    assert min(med_all, key=med_all.get) == "Fable 5.2" and round(med_all["Fable 5.2"], 1) == 0.8
     # The measure fixed before the first run misses the stall in Sonnet 4.6 (R 1.3); P does not.
     assert round(r1["Sonnet 4.6"][0]["R"], 1) == 1.3 and round(S("Sonnet 4.6")["pre_ratio"], 2) == 2.75
     assert sorted(round(S(n)["pre_ratio"], 2) for n in table) == [0.92, 1.03, 1.15, 1.18, 1.23, 1.46, 2.51, 2.75]

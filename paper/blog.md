@@ -399,6 +399,12 @@ of progress made these models faster, more accurate and indistinguishable,
 and none of that helps when the action lands late, because the exact answer
 is the later one.
 
+I also tried the two biggest Claude models, to see whether raw capability buys
+anything. It doesn't. Opus 5.5 and Fable 5.2 give the same answers as the
+other five on every frame, and the same forecast of 30. Fable was the fastest
+of all ten, at 0.8 seconds a frame, and thought about it not at all. There is
+nothing left in the picture for a smarter model to notice.
+
 ## Why it matters
 
 "VLMs are too slow to play games" is half true, and the missing half is the

@@ -50,6 +50,9 @@ JUDGES = [
     ("gpt-5.2", "GPT-5.2", "GPT", "2025-12"),
     ("gpt-5.6-sol", "GPT-5.6 Sol", "GPT", "2026-07"),
     ("gpt-6.2-sol", "GPT-6.2 Sol", "GPT", "2026-11"),
+    # Two larger Claude models, run once, into generations/ only.
+    ("claude-opus-5-5", "Opus 5.5", "larger", "2026-09"),
+    ("claude-fable-5-2", "Fable 5.2", "larger", "2026"),
 ]
 
 
