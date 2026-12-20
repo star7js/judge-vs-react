@@ -441,13 +441,78 @@ deliberating, about 7 output tokens per call in the battery. So on this task
 there is a judge that is neither slow on the hard frames nor wrong on them, and
 the stall of §4.8, with its trade against misjudgment at low effort, is a
 property of how the Sonnet judge reaches its answer, not of the frames or the
-task. That is as far as the comparison goes. GPT-6.2 Sol is about a generation
-newer than either Claude judge as well as from a different vendor, so its not
-stalling shows that a judge without the stall exists; it does not say whether
-the vendor or the generation is why. We did not run a clock sweep for this
-judge; with a flat 1.1 s latency
+task. We did not run a clock sweep for this judge; with a flat 1.1 s latency
 the arithmetic of §4.8 predicts its real-time boundary from the commit rule
 alone.
+
+**Vendor or generation: eight judges on one battery (Fig.
+`fig_generations.png`).** GPT-6.2 Sol differs from the Sonnet judge in vendor
+and in age: it was released nine months later. To separate the two we ran the
+pit battery, not the sweep, on eight judges: three Sonnets (4.6, 5, 5.5), two
+Haikus (4.5, 5.5) and three GPTs (5.2, 5.6 Sol, 6.2 Sol), each on the 108
+approach frames with three calls per frame and ten on the nine frames from
+`x = 8.59` to `9.15` (387 calls), recording seconds and reasoning tokens per
+call. We ran it twice. The first run was exploratory, and the measure we had
+fixed for it, taken from the sweeps, turned out to straddle the flip, where
+every judge is fast again. We then fixed the band `x = 8.59` to `8.87` (the
+five ten-sample frames before any judge flips, 50 calls) and a range for every
+judge in `PREDICTIONS.md`, and ran all eight again. The table is that second
+run; 39 of its 40 predicted cells fell in range, and the first run's medians
+are within 0.4 s of it in every cell.
+
+| judge | released | flips at | stray | far, pre (s) | over 10 s | reasoning | forecast (sweep) |
+|---|---|---|---|---|---|---|---|
+| Sonnet 4.6 | Feb 2026 | 8.94 | 9 | 2.8, 7.7 | 16/50 | 90, 283 | 41.0 (41) |
+| Sonnet 5 | Jun 2026 | 9.01 | 12 | 0.9, 2.2 | 0/50 | 0, 55 | 30.7 |
+| Sonnet 5.5 | Sep 2026 | 9.01 | 0 | 1.1, 1.4 | 0/50 | 0, 0 | 30.0 |
+| Haiku 4.5 | Oct 2025 | 9.01 | 7 | 2.0, 2.4 | 0/50 | 140, 167 | 25.6 (26) |
+| Haiku 5.5 | Oct 2026 | 9.01 | 0 | 1.6, 1.9 | 0/50 | 82, 106 | 30.0 |
+| GPT-5.2 | Dec 2025 | 8.94 | 0 | 1.4, 2.0 | 0/50 | 38, 80 | 36.0 |
+| GPT-5.6 Sol | Jul 2026 | 9.01 | 0 | 1.2, 1.3 | 0/50 | 25, 33 | 30.0 |
+| GPT-6.2 Sol | Nov 2026 | 9.01 | 0 | 1.0, 1.0 | 0/50 | 0, 0 | 30.0 (30) |
+
+*Flips at*: first frame every call answers JUMP on; the window opens at
+`x = 8.921`. *Stray*: JUMP answers among the 308 calls before the window.
+*Far*, *pre*: median seconds per call on `x < 8.0` and on `x = 8.59` to
+`8.87`. *Reasoning*: median reasoning tokens per call in the same two bands.
+*Forecast*: episodes of 72 the delay sweep would clear, from this battery
+alone, with the sweep's count where one was run.
+
+The stall is neither vendor's. It is Sonnet 4.6's: a median 7.7 s on the
+frames before the flip against 2.8 s far from it, 44 of 50 calls over 5 s and
+16 over 10 s, and slower still on the three-sample frames from `x = 8.0` to
+`8.3`, where the clock sweep found it (§4.8). Sonnet 5 shows a smaller version
+(2.2 s against 0.9 s, nothing over 10 s on the band) and Sonnet 5.5 none.
+Haiku 4.5 and GPT-5.2, both older than Sonnet 4.6, do not have it either, so
+it is not simply a matter of age. What does follow the release order, in
+every family, is how much the judge reasons on those frames: a median 283, 55
+and 0 tokens for the three Sonnets, 167 and 106 for the Haikus, 80, 33 and 0
+for the GPTs. The newest judge from each vendor answers this task without
+reasoning at all.
+
+The token counts also say what the stall is. Over Sonnet 4.6's 387 calls,
+seconds = 0.51 + 0.022 × output tokens with correlation 0.995 (0.57, 0.022 and
+0.994 in the first run): the slow calls are long ones, up to 1,252 reasoning
+tokens against 90 on an ordinary frame, at the same 22 ms per token. The stall
+is reasoning volume and nothing else. The summarized thinking the API returns
+shows the same thing from the inside. On the slow frames Sonnet 4.6 goes back
+and forth over whether a thin strip at the bottom edge is tiles; Sonnet 5.5
+and Haiku 5.5, on the same frames, name the pixel rows the strip occupies and
+answer.
+
+The table's last columns carry a second result. Five judges, Sonnet 5,
+Sonnet 5.5, Haiku 5.5, GPT-5.6 Sol and GPT-6.2 Sol, give the same answer on
+every frame from the window on: WAIT at `x = 8.94`, the first frame inside it,
+and JUMP from `9.01`, which is where the prompt's cue (black touching the
+bottom border) is literally true. Four of them gave no JUMP before the window
+in 308 calls. Their batteries all forecast 30 of 72, the score GPT-6.2 Sol
+got. Two older judges flip a frame earlier and are forecast
+higher: GPT-5.2 at 36, and Sonnet 4.6, which also answers JUMP on 5 of 10
+calls a frame before the window, at 41, its sweep's score. Across these
+releases the judges have become faster, more exact and more alike, and the
+exact reading of the cue is the later one. The forecasts for the five judges
+without sweeps are forecasts; §4.7 is the evidence that such forecasts land
+within a few episodes.
 
 ### 4.7 The same judge on a second scene — Fig. `fig_aim_real.png`
 
@@ -886,7 +951,9 @@ away does not help, because the same frames are then misjudged instead (54%
 false JUMP at low effort, 58/72 early commits). Effort moves it between two
 failures on the same few frames; it does not move it along the timing axis. The
 coupling is not forced by the task: GPT-6.2 Sol answers all 6,768 of its frames
-correctly in a flat 1.1 s (§4.6) and has neither failure. What every judge
+correctly in a flat 1.1 s (§4.6) and has neither failure, and on the battery
+of §4.6 the stall is one judge's out of eight, gone two releases later in the
+same family. What every judge
 keeps is its commit offset.
 
 The three pit judges also make the point about scores from the other side.
@@ -896,7 +963,10 @@ because it answers JUMP one to two frames before the cue the prompt names is
 literally present and so leaves the delay two more ticks. Under delay the
 higher score goes to the judge that leads the cue, not to the one that reads it
 exactly, and for a known delay `D` the commits that clear begin `v·D` before
-the window opens, on frames a per-frame labeller would mark as errors. None of
+the window opens, on frames a per-frame labeller would mark as errors. The
+eight batteries of §4.6 suggest this is where the judges are heading: the five
+newest all read the cue exactly and are forecast at 30, below Sonnet 4.6 and
+GPT-5.2. None of
 these judges was told its delay; whether one can lead the cue by a stated amount is
 untested.
 
@@ -915,10 +985,12 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 - **The real-model sweeps (§4.2, §4.5, §4.6, §4.7) are three models from two
   vendors at one pit width, one of them at two fog levels and on one further
   scene at three target widths.** The three are not matched: GPT-6.2 Sol was
-  released nine months after Sonnet 4.6 and thirteen after Haiku 4.5, so
-  differences between it and the Claude judges (its error-free judgments, its
-  flat latency) confound vendor with model generation and tier, and §4.6 is a
-  second judge, not a controlled comparison of vendors. All three judges use a revised prompt (the latency-battery
+  released nine months after Sonnet 4.6 and thirteen after Haiku 4.5. The
+  eight-judge comparison that separates vendor from generation (§4.6) is an
+  offline battery, 387 calls per judge run twice, on one scene with one prompt
+  at one effort setting; five of its eight scores are forecasts, not sweeps,
+  and it says how these judges behave on these frames, not why they were built
+  to. All three swept judges use a revised prompt (the latency-battery
   prompt elicits no JUMPs near the window from any hosted model) plus a
   two-consecutive-JUMP commit rule, developed against and validated on the
   same 108 approach frames the sweep draws from — a judge tuned to this
@@ -1043,6 +1115,7 @@ Action-repeat is a compute/cost lever, not a latency fix.
 - `../eval/pit/figures/fig_realmodel_fog.png` — §4.5, the same judge swept through the boundary in clear weather and fog (in-window r* 1.05 vs 1.01; commit-point histograms; 35/72 early commits under fog, 22 rescued).
 - `../eval/pit/figures/fig_firstpassage.png` — §4.3, the final judge's per-frame JUMP rate on all 108 approach frames, and the probability that a per-frame false-JUMP rate fires somewhere over the 90-frame approach under single-JUMP vs. two-consecutive commit rules.
 - `../eval/pit/figures/fig_realmodel_gpt.png` — §4.6, three judges from two vendors: cleared fraction per delay (GPT-6.2 Sol r* 0.94, Haiku 0.96, Sonnet 1.05) and GPT-6.2 Sol's per-call latency by frame (flat at a median 1.1 s, including at the window's near edge).
+- `../eval/pit/figures/fig_generations.png` — §4.6, eight judges on the pit battery (three Sonnets, two Haikus, three GPTs): median and slowest seconds per call by frame; Sonnet 4.6 slows from x ≈ 7.8 until it flips at 8.94, Sonnet 5 shows a smaller version, the rest are flat.
 - `../eval/pit/figures/fig_realmodel_haiku.png` — §4.6, two judges through the same grid (Sonnet 4.6 vs Haiku 4.5): in-window fits r* 1.05 vs 0.96, commit histograms, far-field early commits.
 - `../eval/pit/figures/fig_aim_real.png` — §4.7, the Sonnet judge on the rendered aiming scene: outcome vs r (all 72 commits in-window, r*=0.65 against 1.05 on the pit, cliff predicted from the modal commit at 0.59) the commit-position histogram (five ticks, mode 4.9 ticks into the 11.76-tick window), and per-call latency by frame (median 3.7 s far from the window, 11.7 s on the five frames around its near edge).
 - `../eval/pit/figures/fig_aim_width.png` — §4.7, the aiming judge at three target widths: hits per delay against r (r* = 0.65, 0.81, 0.89) and commit position against window width (modal commit 4.9, 4.7, 4.5 ticks past the near edge while the window goes from 11.76 to 34.94 ticks).

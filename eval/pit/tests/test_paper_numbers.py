@@ -1031,6 +1031,56 @@ def test_generation_battery_bands():
     assert g.summarize(old)["edge_think"] is None and g.summarize(old)["R"] == 4.0
 
 
+def test_generation_batteries():
+    # §4.6, eight judges on the pit battery, both runs (generations/ and the
+    # pre-registered repeat generations_run2/).
+    g = _realmodel_module("generations")
+    here = os.path.join(DATA, "..", "realmodel")
+    runs = {}
+    for run in ("generations", "generations_run2"):
+        runs[run] = {name: (g.summarize(bat), bat) for _, name, _, _, bat in g.load(g.HERE / run)}
+        assert len(runs[run]) == 8 and all(s["calls"] == 387 for s, _ in runs[run].values())
+    r1, r2 = runs["generations"], runs["generations_run2"]
+    S = lambda name: r2[name][0]
+    # The table: flip frame, stray JUMPs, far and pre medians, calls over 10 s.
+    table = {"Sonnet 4.6": (8.94, 9, 2.8, 7.7, 16), "Sonnet 5": (9.01, 12, 0.9, 2.2, 0),
+             "Sonnet 5.5": (9.01, 0, 1.1, 1.4, 0), "Haiku 4.5": (9.01, 7, 2.0, 2.4, 0),
+             "Haiku 5.5": (9.01, 0, 1.6, 1.9, 0), "GPT-5.2": (8.94, 0, 1.4, 2.0, 0),
+             "GPT-5.6 Sol": (9.01, 0, 1.2, 1.3, 0), "GPT-6.2 Sol": (9.01, 0, 1.0, 1.0, 0)}
+    for name, (flip, stray, far, pre, over10) in table.items():
+        s = S(name)
+        assert (s["flip"], s["early"], s["early_calls"], s["pre_calls"]) == (flip, stray, 308, 50), name
+        assert (round(s["far_s"], 1), round(s["pre_s"], 1), s["pre_over_10s"]) == (far, pre, over10), name
+        # the first run's medians are within 0.4 s of the second's
+        assert abs(r1[name][0]["far_s"] - s["far_s"]) < 0.4 and abs(r1[name][0]["pre_s"] - s["pre_s"]) < 0.4, name
+    assert S("Sonnet 4.6")["pre_over_5s"] == 44 and S("Sonnet 5")["pre_over_5s"] == 2
+    think = {n: (round(S(n)["far_think"]), round(S(n)["pre_think"])) for n in table}
+    assert think == {"Sonnet 4.6": (90, 283), "Sonnet 5": (0, 55), "Sonnet 5.5": (0, 0),
+                     "Haiku 4.5": (140, 167), "Haiku 5.5": (82, 106), "GPT-5.2": (38, 80),
+                     "GPT-5.6 Sol": (25, 33), "GPT-6.2 Sol": (0, 0)}
+    # Sonnet 4.6's seconds are its output tokens, in both runs.
+    for run, (a, b, r) in (("generations", (0.57, 0.022, 0.994)), ("generations_run2", (0.51, 0.022, 0.995))):
+        fit = runs[run]["Sonnet 4.6"][0]["fit"]
+        assert (round(fit[0], 2), round(fit[1], 3), round(fit[2], 3)) == (a, b, r)
+    assert S("Sonnet 4.6")["max_think"] == 1252
+    # No judge but Sonnet 4.6 has a call over 10 s, except one Sonnet 5 call at x = 8.17.
+    slow = {n: [(b["px"], x) for b in bat for x in b["latency_s"] if x > 10] for n, (_, bat) in r2.items()}
+    assert len(slow["Sonnet 4.6"]) == 30 and slow["Sonnet 5"] == [(8.17, 10.25)]
+    assert all(not v for n, v in slow.items() if n not in ("Sonnet 4.6", "Sonnet 5"))
+    # Five judges give the same answers from the window on; two older ones flip a frame earlier.
+    tail = lambda bat: tuple(b["jump"] == b["n"] for b in bat if b["px"] > 8.93)
+    same = {tail(r2[n][1]) for n in ("Sonnet 5", "Sonnet 5.5", "Haiku 5.5", "GPT-5.6 Sol", "GPT-6.2 Sol")}
+    assert same == {(False,) + (True,) * 16}
+    assert tail(r2["Sonnet 4.6"][1]) == tail(r2["GPT-5.2"][1]) == (True,) * 17
+    assert [b["jump"] for b in r2["Sonnet 4.6"][1] if b["px"] == 8.87] == [5]
+    fc = {n: round(g.forecast(bat), 1) for n, (_, bat) in r2.items()}
+    assert fc == {"Sonnet 4.6": 41.0, "Sonnet 5": 30.7, "Sonnet 5.5": 30.0, "Haiku 4.5": 25.6,
+                  "Haiku 5.5": 30.0, "GPT-5.2": 36.0, "GPT-5.6 Sol": 30.0, "GPT-6.2 Sol": 30.0}
+    # The measure fixed before the first run misses the stall in Sonnet 4.6 (R 1.3); P does not.
+    assert round(r1["Sonnet 4.6"][0]["R"], 1) == 1.3 and round(S("Sonnet 4.6")["pre_ratio"], 2) == 2.75
+    assert sorted(round(S(n)["pre_ratio"], 2) for n in table) == [0.92, 1.03, 1.15, 1.18, 1.23, 1.46, 2.51, 2.75]
+
+
 def test_pit_forecast_reproduces_the_committed_judges():
     # The pre-sweep forecast used for a new judge, checked on the judges that
     # have sweeps: it must agree with the battery-prediction table.

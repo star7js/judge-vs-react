@@ -52,4 +52,5 @@ for m in "${MODELS[@]}"; do
   esac || echo "== $m FAILED (message above); continuing with the next judge"
 done
 echo
-uv run python3 eval/pit/realmodel/generations.py "$OUT"
+# the forecast column goes through eval/pit/analyze.py, which needs these
+uv run --with matplotlib --with numpy --with scipy python3 eval/pit/realmodel/generations.py "$OUT"

@@ -1,8 +1,10 @@
 """Does the stall before the window follow the vendor or the generation?
 
-Reads the batteries in generations/ (one per judge, written by
+Reads one run of the batteries (one file per judge, written by
 run_generations.sh: the 108 pit frames, 3 calls each and 10 on the nine
-frames from x = 8.59 to 9.15) and prints, per judge:
+frames from x = 8.59 to 9.15). There are two runs: generations/, the first,
+and generations_run2/, an independent repeat made after PREDICTIONS.md fixed
+the pre band and a range per judge. Prints, per judge:
 
   flip        first frame every call answered JUMP on (window opens 8.921)
   stray       JUMP answers on frames before the window, of 308 calls
@@ -18,10 +20,10 @@ frames from x = 8.59 to 9.15) and prints, per judge:
   R           the ratio PREDICTIONS.md fixed before the run: median on
               x 8.80 to 9.01 over median on x < 8.0
 
-The pre band was chosen after seeing the data. R's band, chosen before,
-takes in 8.94 and 9.01, where every judge has already flipped and is fast
-again, so it understates a stall that sits before the flip; both are
-printed.
+The pre band was chosen after seeing the first run and fixed before the
+second. R's band, fixed before the first, takes in 8.94 and 9.01, where
+every judge has already flipped and is fast again, so it understates a stall
+that sits before the flip; both are printed.
 
 Usage: python3 eval/pit/realmodel/generations.py [directory] [--fig]
 """
@@ -32,7 +34,7 @@ from statistics import median
 
 HERE = Path(__file__).parent
 REPO = HERE.parents[2]
-DIR = HERE / "generations"
+DIR = HERE / "generations_run2"   # the run whose measure was fixed first; generations/ is the first, exploratory run
 OUT_FIG = REPO / "eval" / "pit" / "figures" / "fig_generations.png"
 W_LO, W_HI = 8.921, 9.999
 FAR_HI, PRE, R_BAND = 8.0, (8.59, 8.87), (8.80, 9.01)
@@ -134,6 +136,7 @@ def figure(rows, out: Path) -> None:
             ax.plot([p[0] for p in pts], [p[2] for p in pts], ":", color=col, lw=0.8)
         ax.set_yscale("log")
         ax.set_xlim(7.4, 9.4)
+        ax.set_ylim(0.5, 120)   # head room for the legend above the slowest calls
         ax.set_xlabel("frame judged: x (tiles)")
         ax.set_title(fam)
         ax.legend(fontsize=7.5, loc="upper left")

@@ -360,6 +360,45 @@ When your actions land late, the judge that anticipates beats the judge that
 is exactly right, and any test that grades frame by frame would rank them the
 other way round.
 
+## Was that the company, or the year?
+
+A fair objection to the last section: GPT-6.2 Sol is not only from another
+company, it is nine months newer than Sonnet 4.6. So which was it? I guessed
+the company, wrote the guess down, and ran the offline check on eight models:
+three Sonnets, two Haikus, three GPTs, oldest to newest, timing every call and
+counting how many tokens each one spent thinking.
+
+I was wrong. The newest Sonnet doesn't stall either.
+
+![eight judges](../eval/pit/figures/fig_generations.png)
+
+The stall belongs to one model. Sonnet 4.6 takes a median 7.7 seconds on the
+frames just before it changes its answer, against 2.8 on ordinary ones.
+Sonnet 5, four months newer, shows a small version. Sonnet 5.5 shows nothing.
+Neither do the Haikus or any GPT, including two models older than Sonnet 4.6.
+
+And the token counts say what a stall is made of. For Sonnet 4.6, seconds
+track tokens almost perfectly: about half a second, plus 22 milliseconds for
+every token it writes. A slow call is a long think, up to 1,252 tokens of it,
+going back and forth over whether a sliver at the bottom of the picture is
+floor. The newer models look at the same sliver, say which rows of pixels it
+covers, and answer. In each family the thinking shrinks release by release,
+and the newest model from both companies spends none at all.
+
+(I ran this twice. The first time, the yardstick I had fixed in advance was
+measuring the wrong frames, and I only saw the pattern by looking. So I wrote
+down the right yardstick and a range for every model, and ran all eight again.
+Thirty-nine of forty numbers landed in range.)
+
+The part I didn't see coming: the five newest models are the same judge. From
+two companies, in three sizes, they give identical answers on every frame that
+matters, flipping exactly where the prompt says black touches the bottom of
+the screen. Their offline checks all forecast the same score, 30 of 72. The
+two older models that flip a frame sooner are forecast at 36 and 41. A year
+of progress made these models faster, more accurate and indistinguishable,
+and none of that helps when the action lands late, because the exact answer
+is the later one.
+
 ## Why it matters
 
 "VLMs are too slow to play games" is half true, and the missing half is the

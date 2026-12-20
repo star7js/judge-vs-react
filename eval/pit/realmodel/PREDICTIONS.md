@@ -319,3 +319,41 @@ Also:
 These are the first run's numbers with room for noise, so they should hold;
 the point is that they are now stated first. Any cell outside its range
 counts against, and so would a call over 10 s from any judge but Sonnet 4.6.
+
+**Result** (`generations_run2/`, run 2026-12-20, 387 calls per judge, no retries):
+
+| judge | P | over 5 s | over 10 s | flips at | forecast of 72 |
+|---|---|---|---|---|---|
+| Sonnet 4.6 | 2.75 | 44 | 16 | 8.94 | 41.0 |
+| Sonnet 5 | 2.51 | 2 | 0 | 9.01 | **30.7** |
+| Sonnet 5.5 | 1.23 | 0 | 0 | 9.01 | 30.0 |
+| Haiku 4.5 | 1.15 | 0 | 0 | 9.01 | 25.6 |
+| Haiku 5.5 | 1.18 | 0 | 0 | 9.01 | 30.0 |
+| GPT-5.2 | 1.46 | 0 | 0 | 8.94 | 36.0 |
+| GPT-5.6 Sol | 1.03 | 0 | 0 | 9.01 | 30.0 |
+| GPT-6.2 Sol | 0.92 | 0 | 0 | 9.01 | 30.0 |
+
+39 of the 40 cells are in range. The one outside is Sonnet 5's forecast,
+30.7 against 30: it gave 12 stray JUMPs before the window, twice the first
+run's 6, and four of them fell on one frame (`x = 8.80`), enough for the
+two-in-a-row rule to give an early commit a small chance.
+
+The other lines:
+
+- Reasoning tokens on the band fall with each release in every family:
+  Sonnet 283, 55, 0; Haiku 167, 106; GPT 80, 33, 0. Held.
+- Sonnet 4.6: seconds = 0.51 + 0.0222 x output tokens, correlation 0.995;
+  283 reasoning tokens on the band against 90 far away. Held. The stall is
+  reasoning volume.
+- Sonnet 5, Sonnet 5.5, Haiku 5.5, GPT-5.6 Sol and GPT-6.2 Sol all answer
+  WAIT at 8.94 and JUMP on every frame from 9.01. Sonnet 5.5, Haiku 5.5 and
+  the three GPTs gave no JUMP before the window in 308 calls each. Held.
+- No call over 10 s from any judge but Sonnet 4.6: **missed by one call.**
+  Sonnet 5 took 10.2 s once, at `x = 8.17`, outside the band (636 reasoning
+  tokens).
+
+So the pattern the first run suggested is confirmed with the measure stated
+first: the stall is Sonnet 4.6's, Sonnet 5 shows a smaller version, and
+no other judge of the eight has it, older or newer, from either vendor. Both
+misses are Sonnet 5 being less settled than I allowed for. Pinned in
+`eval/pit/tests/test_paper_numbers.py::test_generation_batteries`.
