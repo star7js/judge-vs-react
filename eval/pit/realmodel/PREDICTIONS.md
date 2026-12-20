@@ -213,3 +213,147 @@ the Sonnet judge deliberates or, at low effort, misjudges. The stall, and
 the trade between stalling and misjudging, are therefore results about the
 Sonnet judge and not about the task. Pinned in
 `eval/pit/tests/test_paper_numbers.py::test_gpt_boundary_sweep`.
+
+## Vendor or generation: the stall across eight judges (recorded 2026-12-20, before `run_generations.sh`)
+
+The paper has the stall in one judge (Sonnet 4.6, February 2026) and its
+absence in another (GPT-6.2 Sol, November 2026). Those two differ in vendor
+and in generation, so the comparison cannot say which one matters.
+`run_generations.sh` runs the pit frame battery (108 frames, 3 calls each, 10
+on the nine frames from `x` 8.59 to 9.15) on three Sonnets (4.6, 5, 5.5), two
+Haikus (4.5, 5.5) and three GPTs (5.2, 5.6 Sol, 6.2 Sol), recording seconds
+and reasoning tokens per call.
+
+The measure, fixed here before any of it is run: **R** = median seconds per
+call on `x` 8.80 to 9.01 divided by the median on `x` below 8.0, the two
+bands the paper already compares. A judge stalls if R is at least 2.
+
+What I expect, with how sure I am:
+
+| judge | R | confidence |
+|---|---|---|
+| Sonnet 4.6 | at least 2 | high: it is the sweep's result again |
+| GPT-6.2 Sol | under 1.5 | high: likewise |
+| Sonnet 5, Sonnet 5.5 | at least 1.5, and below Sonnet 4.6's | low |
+| Haiku 5.5 | at least 1.5 | low |
+| Haiku 4.5 | under 2 | low: it thinks to a fixed budget, not adaptively |
+| GPT-5.2, GPT-5.6 Sol | under 1.5 | low to moderate |
+
+That is a guess that the stall follows how the Claude models spend
+adaptive thinking, and so follows the vendor more than the generation. It
+would be wrong if Sonnet 5.5 came in under 1.5 (the newer Claude does not
+stall: generation) or if GPT-5.2 came in at 2 or more (the older GPT does:
+generation again, on the other side).
+
+One more, about mechanism, moderate confidence: wherever R is at least 2,
+the median reasoning tokens per call in the edge band are at least twice the
+far band's. Latency is tokens generated times seconds per token; this says
+the slow edge is more reasoning and not a slower server. It would be wrong
+if a judge stalled with the same token count in both bands.
+
+**Result** (`generations/`, run 2026-12-20, 387 calls per judge):
+
+| judge | R predicted | R observed | |
+|---|---|---|---|
+| Sonnet 4.6 | at least 2 | 1.3 | missed |
+| GPT-6.2 Sol | under 1.5 | 0.9 | held |
+| Sonnet 5 | at least 1.5, below Sonnet 4.6's | 1.7 | half: over 1.5, not below |
+| Sonnet 5.5 | at least 1.5 | 1.4 | missed |
+| Haiku 5.5 | at least 1.5 | 1.1 | missed |
+| Haiku 4.5 | under 2 | 1.1 | held |
+| GPT-5.2, GPT-5.6 Sol | under 1.5 | 1.2, 1.1 | held |
+
+The guess was wrong where it said it could be: Sonnet 5.5 came in under
+1.5, so the newer Claude does not stall, and the stall does not follow the
+vendor. The mechanism line was never tested, because no judge reached R = 2.
+
+That includes Sonnet 4.6, and there the measure is at fault, not the judge.
+The band fixed above, `x` 8.80 to 9.01, was taken from the sweeps, where an
+episode ends at the commit and the frames past the flip are rarely asked.
+The battery asks every frame, and on 8.94 and 9.01 Sonnet 4.6 has already
+flipped to JUMP and answers in 3 s. Its slow frames are the ones before the
+flip: on `x` 8.59 to 8.87 its median is 8.0 s against 2.8 s far away, with
+45 of 50 calls over 5 s and 16 over 10 s. On that band Sonnet 5 shows a
+smaller version (2.5 s against 0.9 s, none over 10 s) and no other judge
+shows anything. That band was chosen after looking, so it is a description
+of this run and not a test. The next section fixes it and runs again.
+
+## The same eight judges again, with the band moved (recorded 2026-12-20, before the second `run_generations.sh`)
+
+A second, independent run of the same batteries into `generations_run2/`,
+to test what the first run suggested with the band fixed beforehand this
+time.
+
+**P** = median seconds per call on `x` 8.59 to 8.87 (50 calls) divided by
+the median on `x` below 8.0 (234 calls). Counts are of the 50 calls in that
+band.
+
+| judge | P | calls over 5 s | calls over 10 s | flips at | forecast of 72 |
+|---|---|---|---|---|---|
+| Sonnet 4.6 | at least 2 | at least 35 | at least 8 | 8.94 | 39 to 44 |
+| Sonnet 5 | at least 1.8 | at most 8 | 0 | 9.01 | 30 |
+| Sonnet 5.5 | under 1.5 | 0 | 0 | 9.01 | 30 |
+| Haiku 4.5 | under 1.5 | 0 | 0 | 9.01 | 25 to 31 |
+| Haiku 5.5 | under 1.5 | 0 | 0 | 9.01 | 30 |
+| GPT-5.2 | 1.1 to 1.8 | at most 2 | 0 | 8.94 | 36 |
+| GPT-5.6 Sol | under 1.5 | 0 | 0 | 9.01 | 30 |
+| GPT-6.2 Sol | under 1.5 | 0 | 0 | 9.01 | 30 |
+
+Also:
+
+- Within each family the median reasoning tokens per call on that band do
+  not rise from an older judge to a newer one (Sonnet 4.6, 5, 5.5; Haiku
+  4.5, 5.5; GPT-5.2, 5.6 Sol, 6.2 Sol), and Sonnet 5.5 and GPT-6.2 Sol have
+  a median of zero.
+- For Sonnet 4.6, seconds against output tokens over all 387 calls has a
+  correlation of at least 0.95 and a slope between 18 and 26 ms per token,
+  and its median reasoning tokens on the band are at least twice its median
+  far away. That is the mechanism line from the first prediction, which the
+  first run could not test.
+- The five newest judges (Sonnet 5.5, Haiku 5.5, GPT-5.6 Sol, GPT-6.2 Sol,
+  and Sonnet 5 apart from stray answers) give the same answer on every
+  frame from 8.94 on: WAIT at 8.94, JUMP from 9.01. Sonnet 5.5, Haiku 5.5
+  and the three GPTs have at most one JUMP among their 308 calls before the
+  window.
+
+These are the first run's numbers with room for noise, so they should hold;
+the point is that they are now stated first. Any cell outside its range
+counts against, and so would a call over 10 s from any judge but Sonnet 4.6.
+
+**Result** (`generations_run2/`, run 2026-12-20, 387 calls per judge, no retries):
+
+| judge | P | over 5 s | over 10 s | flips at | forecast of 72 |
+|---|---|---|---|---|---|
+| Sonnet 4.6 | 2.75 | 44 | 16 | 8.94 | 41.0 |
+| Sonnet 5 | 2.51 | 2 | 0 | 9.01 | **30.7** |
+| Sonnet 5.5 | 1.23 | 0 | 0 | 9.01 | 30.0 |
+| Haiku 4.5 | 1.15 | 0 | 0 | 9.01 | 25.6 |
+| Haiku 5.5 | 1.18 | 0 | 0 | 9.01 | 30.0 |
+| GPT-5.2 | 1.46 | 0 | 0 | 8.94 | 36.0 |
+| GPT-5.6 Sol | 1.03 | 0 | 0 | 9.01 | 30.0 |
+| GPT-6.2 Sol | 0.92 | 0 | 0 | 9.01 | 30.0 |
+
+39 of the 40 cells are in range. The one outside is Sonnet 5's forecast,
+30.7 against 30: it gave 12 stray JUMPs before the window, twice the first
+run's 6, and four of them fell on one frame (`x = 8.80`), enough for the
+two-in-a-row rule to give an early commit a small chance.
+
+The other lines:
+
+- Reasoning tokens on the band fall with each release in every family:
+  Sonnet 283, 55, 0; Haiku 167, 106; GPT 80, 33, 0. Held.
+- Sonnet 4.6: seconds = 0.51 + 0.0222 x output tokens, correlation 0.995;
+  283 reasoning tokens on the band against 90 far away. Held. The stall is
+  reasoning volume.
+- Sonnet 5, Sonnet 5.5, Haiku 5.5, GPT-5.6 Sol and GPT-6.2 Sol all answer
+  WAIT at 8.94 and JUMP on every frame from 9.01. Sonnet 5.5, Haiku 5.5 and
+  the three GPTs gave no JUMP before the window in 308 calls each. Held.
+- No call over 10 s from any judge but Sonnet 4.6: **missed by one call.**
+  Sonnet 5 took 10.2 s once, at `x = 8.17`, outside the band (636 reasoning
+  tokens).
+
+So the pattern the first run suggested is confirmed with the measure stated
+first: the stall is Sonnet 4.6's, Sonnet 5 shows a smaller version, and
+no other judge of the eight has it, older or newer, from either vendor. Both
+misses are Sonnet 5 being less settled than I allowed for. Pinned in
+`eval/pit/tests/test_paper_numbers.py::test_generation_batteries`.

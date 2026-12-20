@@ -13,6 +13,12 @@ delay and a shorter grid suffices.
 
 Usage (repo root, ANTHROPIC_API_KEY set):
     python3 eval/pit/realmodel/battery_fog.py --fog 1.0 --samples 3
+
+Each frame's record also keeps, per call, the answer, the seconds it took, the
+output tokens, how many of those were reasoning (where the vendor reports it)
+and any thinking text returned. `--edge-samples N` asks N times instead of
+`--samples` on the frames around the window's near edge (px 8.59 to 9.15),
+where a latency comparison between judges needs more than three calls.
 """
 import argparse
 import base64
@@ -37,6 +43,13 @@ W_LO, W_HI = 8.921, 9.999
 PIT_NEAR = 10.0
 X0, STEP, N_FRAMES = 2.57, 0.07, 108
 MODEL = "claude-sonnet-4-6"
+EDGE_LO, EDGE_HI = 8.59, 9.15   # frames that get --edge-samples (9 of the 108)
+
+
+def samples_for(px: float, samples: int, edge_samples: int) -> int:
+    """How many times a frame is asked: `edge_samples` around the window's
+    near edge when that is larger, `samples` everywhere else."""
+    return max(samples, edge_samples) if EDGE_LO - 1e-9 <= px <= EDGE_HI + 1e-9 else samples
 
 
 def render(binary: str, workdir: Path, fog: float) -> list[dict]:
@@ -61,13 +74,16 @@ def b64_of(path: str) -> str:
     return base64.standard_b64encode(buf.getvalue()).decode()
 
 
-def ask(client, model: str, b64: str, effort: str = "high") -> tuple[bool, dict, str, float]:
-    """(said JUMP, token usage, raw answer, seconds for the successful call)."""
+def ask(client, model: str, b64: str, effort: str = "high",
+        thinking_display: str | None = None) -> tuple[bool, dict, str, float, dict]:
+    """(said JUMP, token usage, raw answer, seconds for the successful call,
+    the full judge_api.ask_detailed record)."""
     for attempt in range(8):
         try:
             t0 = time.time()
-            text, usage = judge_api.ask(client, model, effort, b64, VISION_PROMPT)
+            d = judge_api.ask_detailed(client, model, effort, b64, VISION_PROMPT, thinking_display)
             dt = time.time() - t0
+            text, usage = d["text"], d["usage"]
             break
         except Exception as exc:
             if attempt == 7:
@@ -75,7 +91,7 @@ def ask(client, model: str, b64: str, effort: str = "high") -> tuple[bool, dict,
             if attempt == 0:
                 print(f"  API error, retrying: {exc}", flush=True)
             time.sleep(min(2.0 * 2 ** attempt, 60))
-    return "JUMP" in text.strip().upper(), usage, text.strip(), dt
+    return "JUMP" in text.strip().upper(), usage, text.strip(), dt, d
 
 
 def main() -> None:
@@ -90,10 +106,15 @@ def main() -> None:
                          "or an OpenAI id such as gpt-6.2-sol, which uses OPENAI_API_KEY)")
     ap.add_argument("--effort", default="high",
                     help="thinking/reasoning effort (default high, the S5 judge's)")
+    ap.add_argument("--edge-samples", type=int, default=0,
+                    help=f"samples per frame for px {EDGE_LO} to {EDGE_HI} (default: same as --samples)")
+    ap.add_argument("--thinking-display", choices=["summarized", "omitted"], default=None,
+                    help="Claude only: ask for the thinking text (summarized) or not (omitted); "
+                         "default is the model's own default")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
 
-    if not os.environ.get(judge_api.key_env(a.model)):
+    if judge_api.key_env(a.model) and not os.environ.get(judge_api.key_env(a.model)):
         sys.exit(f"{judge_api.key_env(a.model)} is not set (needed for {a.model})")
     tag = "" if a.model == MODEL else "_" + judge_api.model_tag(a.model)   # e.g. _haiku, _gpt-6.2-sol
     eff = "" if a.effort == "high" else f"_{a.effort}"
@@ -105,28 +126,36 @@ def main() -> None:
 
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         b64s = list(pool.map(b64_of, [r["path"] for r in rows]))
-        jobs = [(i, s) for i in range(len(rows)) for s in range(a.samples)]
-        results = list(pool.map(lambda j: ask(client, a.model, b64s[j[0]], a.effort), jobs))
+        ns = [samples_for(r["px"], a.samples, a.edge_samples) for r in rows]
+        jobs = [(i, s) for i in range(len(rows)) for s in range(ns[i])]
+        results = list(pool.map(
+            lambda j: ask(client, a.model, b64s[j[0]], a.effort, a.thinking_display), jobs))
 
     jumps = [0] * len(rows)
-    raws: list[list[str]] = [[] for _ in rows]
-    lats: list[list[float]] = [[] for _ in rows]
+    per: list[dict] = [{"raw": [], "latency_s": [], "out_tokens": [], "think_tokens": [],
+                        "thinking": [], "stop": []} for _ in rows]
     usage = {"input_tokens": 0, "output_tokens": 0}
-    for (i, _), (j, u, text, dt) in zip(jobs, results):
+    for (i, _), (j, u, text, dt, d) in zip(jobs, results):
         jumps[i] += int(j)
-        raws[i].append(text)
-        lats[i].append(round(dt, 2))
+        per[i]["raw"].append(text)
+        per[i]["latency_s"].append(round(dt, 2))
+        per[i]["out_tokens"].append(u["output_tokens"])
+        per[i]["think_tokens"].append(d["thinking_tokens"])
+        per[i]["thinking"].append(d["thinking"])
+        per[i]["stop"].append(d["stop"])
         for k in usage:
             usage[k] += u[k]
-    # "px", "jump", "n" are the schema the earlier batteries have; "raw" and
-    # "latency_s" are extra, so a new judge's answers and its per-frame
-    # latency can be inspected without re-running it.
-    battery = [{"px": r["px"], "jump": jumps[i], "n": a.samples, "raw": raws[i], "latency_s": lats[i]}
-               for i, r in enumerate(rows)]
+    raws = [p["raw"] for p in per]
+    lats = [p["latency_s"] for p in per]
+    # "px", "jump", "n" are the schema the earlier batteries have; the rest is
+    # per call, in the order asked, so a judge's answers, latency and
+    # reasoning can be inspected without re-running it.
+    battery = [{"px": r["px"], "jump": jumps[i], "n": ns[i], **per[i]} for i, r in enumerate(rows)]
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(battery))
 
     line = "".join("J" if b["jump"] == b["n"] else ("j" if b["jump"] else ".") for b in battery)
-    print(f"fog={a.fog} model={a.model} samples={a.samples} ({len(rows)} frames)")
+    print(f"fog={a.fog} model={a.model} samples={a.samples} ({len(rows)} frames, {len(jobs)} calls)")
     print(line)
     early = [(b["px"], b["jump"]) for b in battery if b["jump"] and b["px"] < W_LO]
     missed = [(b["px"], b["jump"]) for b in battery if b["jump"] < b["n"] and W_LO <= b["px"] < W_HI]
@@ -145,6 +174,9 @@ def main() -> None:
                   if "JUMP" not in t.upper() and "WAIT" not in t.upper()})
     if odd:
         print(f"answers with neither JUMP nor WAIT ({len(odd)} distinct), e.g.: {odd[:3]}")
+    cut = sum(s in ("max_tokens", "incomplete", "length") for p in per for s in p["stop"])
+    if cut:
+        print(f"WARNING: {cut} of {len(jobs)} answers were cut off at the token limit and count as WAIT")
 
 
 if __name__ == "__main__":

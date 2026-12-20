@@ -937,6 +937,161 @@ def test_judge_api_routes_by_model_id():
     assert c.seen["reasoning"] == {"effort": "low"}
 
 
+def test_judge_api_tags_and_reasoning_tokens():
+    # A later Claude id must not reuse the tag a committed sweep is filed under.
+    j = _realmodel_module("judge_api")
+    assert j.model_tag("claude-sonnet-5-5") == "sonnet-5-5" and j.model_tag("claude-sonnet-5") == "sonnet-5"
+    assert j.model_tag("claude-haiku-5-5") == "haiku-5-5" and j.model_tag("gpt-5.2") == "gpt-5.2"
+    # Thinking display is only sent when asked for, so the committed judges'
+    # request is unchanged.
+    assert j.anthropic_request("claude-sonnet-5-5", "high", "QUJD", "p", "summarized")["thinking"] == \
+        {"type": "adaptive", "display": "summarized"}
+    assert j.anthropic_request("claude-sonnet-5-5", "high", "QUJD", "p")["thinking"] == {"type": "adaptive"}
+
+    blk = lambda **kw: type("B", (), kw)()
+
+    class _Claude:
+        def __init__(self): self.messages = self
+        def create(self, **kw):
+            return blk(content=[blk(type="thinking", thinking="hm"), blk(type="text", text="black\nJUMP")],
+                       stop_reason="end_turn",
+                       usage=blk(input_tokens=500, output_tokens=40,
+                                 output_tokens_details=blk(thinking_tokens=36)))
+
+    d = j.ask_detailed(_Claude(), "claude-sonnet-5-5", "high", "QUJD", "p")
+    assert d == {"text": "black\nJUMP", "usage": {"input_tokens": 500, "output_tokens": 40},
+                 "thinking_tokens": 36, "thinking": "hm", "stop": "end_turn"}
+
+    class _Gpt:
+        def __init__(self): self.responses = self
+        def create(self, **kw):
+            return blk(output_text="tiles\nWAIT", status="completed",
+                       usage=blk(input_tokens=500, output_tokens=9,
+                                 output_tokens_details={"reasoning_tokens": 5}))
+
+    d = j.ask_detailed(_Gpt(), "gpt-5.2", "high", "QUJD", "p")
+    assert d["thinking_tokens"] == 5 and d["thinking"] == "" and d["stop"] == "completed"
+    # A response that does not break reasoning out reports None, not 0.
+    class _Old(_Gpt):
+        def create(self, **kw):
+            return blk(output_text="x", usage=blk(input_tokens=1, output_tokens=2))
+    assert j.ask_detailed(_Old(), "gpt-5.2", "high", "QUJD", "p")["thinking_tokens"] is None
+
+
+def test_judge_api_chat_routes():
+    # Gemini and local models go through Chat Completions on another server.
+    j = _realmodel_module("judge_api")
+    assert j.provider_of("gemini-3.6-flash") == "gemini" and j.key_env("gemini-3.6-flash") == "GEMINI_API_KEY"
+    assert j.provider_of("ollama/qwen3-vl:8b") == "ollama" and j.key_env("ollama/qwen3-vl:8b") == ""
+    assert j.model_tag("ollama/qwen3-vl:8b") == "ollama_qwen3-vl_8b"
+    q = j.chat_request("ollama/qwen3-vl:8b", "default", "QUJD", "prompt")
+    assert q == {"model": "qwen3-vl:8b", "messages": [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}},
+        {"type": "text", "text": "prompt"}]}]}
+    assert j.chat_request("gemini-3.6-flash", "high", "QUJD", "p")["reasoning_effort"] == "high"
+
+    blk = lambda **kw: type("B", (), kw)()
+
+    class _Chat:
+        def __init__(self): self.chat = self; self.completions = self
+        def create(self, **kw):
+            self.seen = kw
+            return blk(choices=[blk(message=blk(content="tiles\nWAIT", reasoning="floor ahead"),
+                                    finish_reason="stop")],
+                       usage=blk(prompt_tokens=300, completion_tokens=20,
+                                 completion_tokens_details=blk(reasoning_tokens=14)))
+
+    c = _Chat()
+    d = j.ask_detailed(c, "gemini-3.6-flash", "high", "QUJD", "p")
+    assert d == {"text": "tiles\nWAIT", "usage": {"input_tokens": 300, "output_tokens": 20},
+                 "thinking_tokens": 14, "thinking": "floor ahead", "stop": "stop"}
+    assert c.seen["model"] == "gemini-3.6-flash"
+
+
+def test_generation_battery_bands():
+    # The extra samples go to the nine frames around the window's near edge,
+    # and the summary compares the two bands the paper uses.
+    b = _realmodel_module("battery_fog")
+    pxs = [round(2.57 + k * 0.07, 2) for k in range(108)]
+    ns = [b.samples_for(px, 3, 10) for px in pxs]
+    assert sum(ns) == 387 and [px for px, n in zip(pxs, ns) if n == 10] == \
+        [8.59, 8.66, 8.73, 8.8, 8.87, 8.94, 9.01, 9.08, 9.15]
+    assert [b.samples_for(px, 3, 0) for px in pxs] == [3] * 108
+    g = _realmodel_module("generations")
+    bat = [{"px": px, "n": n, "jump": n if px >= 8.94 else 0,
+            "latency_s": [12.0 if 8.8 <= px <= 9.01 else 3.0] * n,
+            "think_tokens": [400 if 8.8 <= px <= 9.01 else 50] * n,
+            "out_tokens": [404 if 8.8 <= px <= 9.01 else 54] * n} for px, n in zip(pxs, ns)]
+    s = g.summarize(bat)
+    assert s["calls"] == 387 and s["first_jump"] == 8.94 and s["early"] == 0
+    assert (s["far_s"], s["edge_s"], s["R"]) == (3.0, 12.0, 4.0) and s["edge_calls"] == 40
+    assert (s["far_think"], s["edge_think"]) == (50, 400) and s["edge_over_10s"] == 40
+    # A battery without reasoning-token counts (the committed GPT one) still summarizes.
+    old = [{"px": x["px"], "n": x["n"], "jump": x["jump"], "latency_s": x["latency_s"]} for x in bat]
+    assert g.summarize(old)["edge_think"] is None and g.summarize(old)["R"] == 4.0
+
+
+def test_generation_batteries():
+    # §4.6, eight judges on the pit battery, both runs (generations/ and the
+    # pre-registered repeat generations_run2/).
+    g = _realmodel_module("generations")
+    here = os.path.join(DATA, "..", "realmodel")
+    runs = {}
+    for run in ("generations", "generations_run2"):
+        runs[run] = {name: (g.summarize(bat), bat) for _, name, _, _, bat in g.load(g.HERE / run)}
+        # generations/ also holds the two larger models, run once
+        assert len(runs[run]) == (10 if run == "generations" else 8)
+        assert all(s["calls"] == 387 for s, _ in runs[run].values())
+    r1, r2 = runs["generations"], runs["generations_run2"]
+    S = lambda name: r2[name][0]
+    # The table: flip frame, stray JUMPs, far and pre medians, calls over 10 s.
+    table = {"Sonnet 4.6": (8.94, 9, 2.8, 7.7, 16), "Sonnet 5": (9.01, 12, 0.9, 2.2, 0),
+             "Sonnet 5.5": (9.01, 0, 1.1, 1.4, 0), "Haiku 4.5": (9.01, 7, 2.0, 2.4, 0),
+             "Haiku 5.5": (9.01, 0, 1.6, 1.9, 0), "GPT-5.2": (8.94, 0, 1.4, 2.0, 0),
+             "GPT-5.6 Sol": (9.01, 0, 1.2, 1.3, 0), "GPT-6.2 Sol": (9.01, 0, 1.0, 1.0, 0)}
+    for name, (flip, stray, far, pre, over10) in table.items():
+        s = S(name)
+        assert (s["flip"], s["early"], s["early_calls"], s["pre_calls"]) == (flip, stray, 308, 50), name
+        assert (round(s["far_s"], 1), round(s["pre_s"], 1), s["pre_over_10s"]) == (far, pre, over10), name
+        # the first run's medians are within 0.4 s of the second's
+        assert abs(r1[name][0]["far_s"] - s["far_s"]) < 0.4 and abs(r1[name][0]["pre_s"] - s["pre_s"]) < 0.4, name
+    assert S("Sonnet 4.6")["pre_over_5s"] == 44 and S("Sonnet 5")["pre_over_5s"] == 2
+    think = {n: (round(S(n)["far_think"]), round(S(n)["pre_think"])) for n in table}
+    assert think == {"Sonnet 4.6": (90, 283), "Sonnet 5": (0, 55), "Sonnet 5.5": (0, 0),
+                     "Haiku 4.5": (140, 167), "Haiku 5.5": (82, 106), "GPT-5.2": (38, 80),
+                     "GPT-5.6 Sol": (25, 33), "GPT-6.2 Sol": (0, 0)}
+    # Sonnet 4.6's seconds are its output tokens, in both runs.
+    for run, (a, b, r) in (("generations", (0.57, 0.022, 0.994)), ("generations_run2", (0.51, 0.022, 0.995))):
+        fit = runs[run]["Sonnet 4.6"][0]["fit"]
+        assert (round(fit[0], 2), round(fit[1], 3), round(fit[2], 3)) == (a, b, r)
+    assert S("Sonnet 4.6")["max_think"] == 1252
+    # No judge but Sonnet 4.6 has a call over 10 s, except one Sonnet 5 call at x = 8.17.
+    slow = {n: [(b["px"], x) for b in bat for x in b["latency_s"] if x > 10] for n, (_, bat) in r2.items()}
+    assert len(slow["Sonnet 4.6"]) == 30 and slow["Sonnet 5"] == [(8.17, 10.25)]
+    assert all(not v for n, v in slow.items() if n not in ("Sonnet 4.6", "Sonnet 5"))
+    # Five judges give the same answers from the window on; two older ones flip a frame earlier.
+    tail = lambda bat: tuple(b["jump"] == b["n"] for b in bat if b["px"] > 8.93)
+    same = {tail(r2[n][1]) for n in ("Sonnet 5", "Sonnet 5.5", "Haiku 5.5", "GPT-5.6 Sol", "GPT-6.2 Sol")}
+    assert same == {(False,) + (True,) * 16}
+    assert tail(r2["Sonnet 4.6"][1]) == tail(r2["GPT-5.2"][1]) == (True,) * 17
+    assert [b["jump"] for b in r2["Sonnet 4.6"][1] if b["px"] == 8.87] == [5]
+    fc = {n: round(g.forecast(bat), 1) for n, (_, bat) in r2.items()}
+    assert fc == {"Sonnet 4.6": 41.0, "Sonnet 5": 30.7, "Sonnet 5.5": 30.0, "Haiku 4.5": 25.6,
+                  "Haiku 5.5": 30.0, "GPT-5.2": 36.0, "GPT-5.6 Sol": 30.0, "GPT-6.2 Sol": 30.0}
+    # Two larger Claude models, run once: the same answers, no stall, forecast 30.
+    for name, (far, pre, think_total) in {"Opus 5.5": (1.8, 1.6, 18727), "Fable 5.2": (0.8, 0.8, 105)}.items():
+        s, bat = r1[name]
+        assert tail(bat) == (False,) + (True,) * 16 and s["early"] == 0 and s["pre_over_5s"] == 0, name
+        assert (round(s["far_s"], 1), round(s["pre_s"], 1), s["think_total"]) == (far, pre, think_total), name
+        assert round(g.forecast(bat), 1) == 30.0
+    assert round(r1["Opus 5.5"][0]["far_think"]) == 47
+    med_all = {n: sorted(x for b in bat for x in b["latency_s"])[193] for n, (_, bat) in r1.items()}
+    assert min(med_all, key=med_all.get) == "Fable 5.2" and round(med_all["Fable 5.2"], 1) == 0.8
+    # The measure fixed before the first run misses the stall in Sonnet 4.6 (R 1.3); P does not.
+    assert round(r1["Sonnet 4.6"][0]["R"], 1) == 1.3 and round(S("Sonnet 4.6")["pre_ratio"], 2) == 2.75
+    assert sorted(round(S(n)["pre_ratio"], 2) for n in table) == [0.92, 1.03, 1.15, 1.18, 1.23, 1.46, 2.51, 2.75]
+
+
 def test_pit_forecast_reproduces_the_committed_judges():
     # The pre-sweep forecast used for a new judge, checked on the judges that
     # have sweeps: it must agree with the battery-prediction table.

@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-FIGS=(fig_timing fig_edge fig_latency fig_flip fig_repeat fig_perception_v2 fig_aim fig_realmodel fig_realmodel_fog fig_firstpassage fig_clock fig_realmodel_haiku fig_aim_real fig_aim_width fig_realmodel_gpt)
+FIGS=(fig_timing fig_edge fig_latency fig_flip fig_repeat fig_perception_v2 fig_aim fig_realmodel fig_realmodel_fog fig_firstpassage fig_clock fig_realmodel_haiku fig_aim_real fig_aim_width fig_realmodel_gpt fig_generations)
 
 rm -rf arxiv && mkdir -p arxiv/figures
 command cp judge-vs-react.tex arxiv/judge-vs-react.tex
@@ -25,6 +25,8 @@ if command -v tectonic >/dev/null 2>&1; then
   echo "self-contained build OK"
 fi
 
-tar czf judge-vs-react-arxiv.tar.gz -C arxiv judge-vs-react.tex figures
+# COPYFILE_DISABLE keeps macOS tar from adding a ._name AppleDouble entry next
+# to every file that carries extended attributes (13 of them, in two bundles).
+COPYFILE_DISABLE=1 tar czf judge-vs-react-arxiv.tar.gz -C arxiv judge-vs-react.tex figures
 echo "wrote judge-vs-react-arxiv.tar.gz:"
 tar tzf judge-vs-react-arxiv.tar.gz
