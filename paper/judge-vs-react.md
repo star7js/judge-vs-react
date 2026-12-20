@@ -25,8 +25,10 @@ directions: one judge clears 41/72 in clear weather and in fog for opposite
 reasons, and a judge with no error in 6,768 frames scores below one that
 anticipates the cue (30 against 41). With the judge's own latency as the
 delay, Sonnet stalls for 10–32 s on the ambiguous frames at the window's
-edge, and lower effort trades the stall for misjudgment; GPT-6.2 Sol
-answers in a flat 1.1 s, so the stall belongs to the judge, not the task.
+edge, and lower effort trades the stall for misjudgment. Of ten judges
+from two vendors only it and, faintly, its successor stall; the seven
+newest typically answer in under 2 s, flip on the same frame, and are
+forecast at 30–31/72.
 No model reads the depth cue unprompted and every hosted model does once
 the prompt names it; every measured latency exceeds the 257 ms window
 (`r ≈ 4–47`), yet the same decisions succeed paused. Real-time
