@@ -31,7 +31,7 @@ jobs:
           done
       - name: Pytest (pins the paper's numbers to the committed data)
         env:
-          KEEN_BIN: raycaster/build/keen-raycaster
+          JVR_BIN: raycaster/build/jvr-raycaster
         run: >
           uv run --python 3.12 --with pillow --with pytest --with numpy
           --with scipy --with matplotlib python -m pytest eval/pit/tests/ -q

@@ -5,7 +5,7 @@
 # ~0.9 tick inside the near edge), and the frame battery covers the sweep.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BIN=./build/keen-raycaster
+BIN=./build/jvr-raycaster
 aim(){ SDL_VIDEODRIVER=dummy $BIN --episode --task aim --aim-scene --delay "$1"; }
 
 aim 0 | grep -q '"w_lo":-1.6296'

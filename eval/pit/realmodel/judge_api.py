@@ -29,7 +29,7 @@ import os
 # past it is retried by the caller and shows up as a >60 s latency, which is
 # how the analysis tells backoff from deliberation, so keep it the same for
 # every vendor unless a model's honest answers take longer.
-TIMEOUT_S = float(os.environ.get("KEEN_API_TIMEOUT", "60"))
+TIMEOUT_S = float(os.environ.get("JVR_API_TIMEOUT", "60"))
 
 _OPENAI_PREFIXES = ("gpt-", "chat", "o1", "o3", "o4")
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"

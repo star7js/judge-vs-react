@@ -24,8 +24,8 @@ PIT_AGENT = REPO_ROOT / "raycaster" / "pit_agent.py"
 
 DEFAULT_OUT = "eval/pit/data/vlm_runs.jsonl"
 # A local Ollama vision model can take ~12s per decision, so a full blocking
-# episode may need minutes. Override with KEEN_VLM_TIMEOUT (seconds).
-GAME_TIMEOUT_S = float(os.environ.get("KEEN_VLM_TIMEOUT", "120"))
+# episode may need minutes. Override with JVR_VLM_TIMEOUT (seconds).
+GAME_TIMEOUT_S = float(os.environ.get("JVR_VLM_TIMEOUT", "120"))
 
 
 def mean_latency(path: str) -> float:
@@ -60,7 +60,7 @@ def run_vlm_episode(
     backend: str = "vision",
     model: str | None = None,
     latency_log: str,
-    frame_out: str = "/tmp/keen_ray_frame.bmp",
+    frame_out: str = "/tmp/jvr_ray_frame.bmp",
     agent_extra: list[str] | None = None,
     extra_cli: list[str] | None = None,
 ) -> dict:
@@ -131,7 +131,7 @@ def run_vlm_episode(
             game.communicate()
             agent.communicate()
             raise RuntimeError(
-                f"keen-raycaster did not exit within {GAME_TIMEOUT_S}s "
+                f"jvr-raycaster did not exit within {GAME_TIMEOUT_S}s "
                 f"(config: {' '.join(cfg.cli_args())})"
             )
 
@@ -143,7 +143,7 @@ def run_vlm_episode(
             except subprocess.TimeoutExpired:
                 pass
             raise RuntimeError(
-                f"keen-raycaster exited with code {game.returncode} for config "
+                f"jvr-raycaster exited with code {game.returncode} for config "
                 f"({' '.join(cfg.cli_args())}).\nstderr:\n{stderr}"
                 f"\nagent output (tail):\n{agent_tail()}"
             )
@@ -151,14 +151,14 @@ def run_vlm_episode(
         lines = [line for line in stdout.splitlines() if line.strip()]
         if not lines:
             raise RuntimeError(
-                f"keen-raycaster produced no stdout output for config "
+                f"jvr-raycaster produced no stdout output for config "
                 f"({' '.join(cfg.cli_args())}).\nstderr:\n{stderr}"
             )
         try:
             result = json.loads(lines[-1])
         except json.JSONDecodeError as exc:
             raise RuntimeError(
-                f"could not parse JSON from keen-raycaster output for config "
+                f"could not parse JSON from jvr-raycaster output for config "
                 f"({' '.join(cfg.cli_args())}): {exc}\nline was: {lines[-1]!r}"
             ) from exc
 
@@ -204,7 +204,7 @@ def main() -> None:
     ap.add_argument("--out", default=DEFAULT_OUT)
     a = ap.parse_args()
 
-    binary = os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster")
+    binary = os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster")
     models = a.model or (["claude-haiku-4-5", "claude-opus-4-8"]
                          if a.backend == "vision" else ["llama3.2-vision:11b"])
     seeds = [int(s) for s in a.seeds.split(",") if s.strip()]
@@ -223,7 +223,7 @@ def main() -> None:
                     )
                     row = run_vlm_episode(
                         binary, cfg, backend=a.backend, model=model,
-                        latency_log=f"/tmp/keen_vlm_latency_{os.getpid()}.jsonl",
+                        latency_log=f"/tmp/jvr_vlm_latency_{os.getpid()}.jsonl",
                     )
                     f.write(json.dumps(row) + "\n")
                     f.flush()

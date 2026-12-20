@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."            # raycaster/
-BIN=./build/keen-raycaster
+BIN=./build/jvr-raycaster
 
 # Regression guard for the apparatus-correctness bug: the pre-fix analytic
 # window inset both edges by PLAYER_R even though the fall check is a pure

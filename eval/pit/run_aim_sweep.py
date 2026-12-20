@@ -32,7 +32,7 @@ def _run(binary: str, half_width: float, width_id: int, delay: int, env: dict) -
     proc = subprocess.run(args, env=env, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(
-            f"keen-raycaster exited {proc.returncode} for "
+            f"jvr-raycaster exited {proc.returncode} for "
             f"(h={half_width}, delay={delay}).\nstderr:\n{proc.stderr}"
         )
     lines = [l for l in proc.stdout.splitlines() if l.strip()]
@@ -64,7 +64,7 @@ def run_sweep(binary: str, out: str,
 
 
 def main() -> None:
-    binary = os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster")
+    binary = os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster")
     out = Path(DEFAULT_OUT)
     total = len(HALF_WIDTHS) * len(DELAYS)
     print(f"Running aim sweep: {total} configs -> {out}")

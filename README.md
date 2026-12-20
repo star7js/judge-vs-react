@@ -121,7 +121,7 @@ work where the system `python3` is older (macOS ships 3.9).
 cmake -B raycaster/build -S raycaster && cmake --build raycaster/build
 
 # regenerate the figures + fits from the committed data
-KEEN_BIN=raycaster/build/keen-raycaster \
+JVR_BIN=raycaster/build/jvr-raycaster \
   uv run --python 3.12 --with matplotlib --with numpy --with scipy python -m eval.pit.analyze
 # ...and the real-model figures (fig_realmodel*, fig_clock, fig_firstpassage, fig_aim_real, fig_aim_width)
 for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real fig_aim_width; do
@@ -130,7 +130,7 @@ done
 
 # tests (7 shell + 61 pytest, incl. a regression suite pinning every paper number to the data)
 ( cd raycaster && for t in tests/*.sh; do uv run --no-project --python 3.12 bash "$t"; done )
-KEEN_BIN=raycaster/build/keen-raycaster \
+JVR_BIN=raycaster/build/jvr-raycaster \
   uv run --python 3.12 --with pillow --with pytest --with numpy --with scipy --with matplotlib \
   python -m pytest eval/pit/tests/ -q
 ```

@@ -2,7 +2,7 @@
 # Self-contained: SDL2 + libm only. No cJSON / omnispeak dependency (the agent
 # bridge speaks JSON-over-socket by hand). Builds standalone or from the root.
 cmake_minimum_required(VERSION 3.10)
-project(keen-raycaster C)
+project(jvr-raycaster C)
 
 set(CMAKE_C_STANDARD 99)
 
@@ -19,7 +19,7 @@ execute_process(COMMAND ${SDL2_CONFIG} --libs
 separate_arguments(SDL2_CFLAGS)
 separate_arguments(SDL2_LIBS)
 
-add_executable(keen-raycaster
+add_executable(jvr-raycaster
     src/main.c
     src/ray.c
     src/map.c
@@ -28,5 +28,5 @@ add_executable(keen-raycaster
     src/episode.c
     src/aim.c
 )
-target_compile_options(keen-raycaster PRIVATE ${SDL2_CFLAGS})
-target_link_libraries(keen-raycaster PRIVATE ${SDL2_LIBS} m)
+target_compile_options(jvr-raycaster PRIVATE ${SDL2_CFLAGS})
+target_link_libraries(jvr-raycaster PRIVATE ${SDL2_LIBS} m)

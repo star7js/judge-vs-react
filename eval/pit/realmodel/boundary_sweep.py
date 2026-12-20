@@ -27,13 +27,13 @@ sys.path.insert(0, str(REPO))
 # A high-effort episode takes 400-700 s of wall-clock (~93 vision calls);
 # run_vlm reads this at import time and its 120 s default would kill every
 # episode. Must be set before the import.
-os.environ.setdefault("KEEN_VLM_TIMEOUT", "1800")
+os.environ.setdefault("JVR_VLM_TIMEOUT", "1800")
 
 from eval.pit.config import EpisodeConfig
 import eval.pit.run_vlm as rv
 
 rv.PIT_AGENT = HERE / "sweep_agent.py"  # revised prompt/effort/socket + debounce
-BINARY = str(REPO / "raycaster" / "build" / "keen-raycaster")
+BINARY = str(REPO / "raycaster" / "build" / "jvr-raycaster")
 MODEL = "claude-sonnet-4-6"
 # r = 0.07*D/1.078 = 0.0649*D. Dense near the oracle boundary (D~15-20).
 DELAYS = [0, 4, 8, 12, 14, 15, 16, 17, 18, 20, 24, 31]
@@ -46,9 +46,9 @@ FOG = 0.0   # overridden by --fog
 def run_one(job):
     delay, seed, fog, model, effort = job
     wid = os.getpid()
-    os.environ["KEEN_AGENT_SOCK"] = f"/tmp/keen_sweep_sock_{wid}"
-    latency_log = f"/tmp/keen_sweep_lat_{wid}.jsonl"
-    frame_out = f"/tmp/keen_sweep_frame_{wid}.bmp"
+    os.environ["JVR_AGENT_SOCK"] = f"/tmp/jvr_sweep_sock_{wid}"
+    latency_log = f"/tmp/jvr_sweep_lat_{wid}.jsonl"
+    frame_out = f"/tmp/jvr_sweep_frame_{wid}.bmp"
     cfg = EpisodeConfig(policy="agent", pit_near=10.0, pit_width=2, speed=0.07,
                         fog=fog, seed=seed, delay=delay, repeat=1, model=model)
     t0 = time.time()

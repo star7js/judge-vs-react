@@ -23,13 +23,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO))
-os.environ.setdefault("KEEN_VLM_TIMEOUT", "1800")
+os.environ.setdefault("JVR_VLM_TIMEOUT", "1800")
 
 from eval.pit.config import EpisodeConfig  # noqa: E402
 import eval.pit.run_vlm as rv  # noqa: E402
 
 rv.PIT_AGENT = HERE / "sweep_agent.py"
-BINARY = str(REPO / "raycaster" / "build" / "keen-raycaster")
+BINARY = str(REPO / "raycaster" / "build" / "jvr-raycaster")
 MODEL = "claude-sonnet-4-6"
 # r = 0.01*D/0.1176 = 0.085*D. The battery puts the judge's commit 2-3 ticks
 # into the 11.8-tick window, so its cliff should sit near D ~ 8 (r ~ 0.7);
@@ -52,9 +52,9 @@ DELAYS_BY_WIDTH = {
 def run_one(job):
     delay, seed, model, effort, target_width = job
     wid = os.getpid()
-    os.environ["KEEN_AGENT_SOCK"] = f"/tmp/keen_aim_sock_{wid}"
-    latency_log = f"/tmp/keen_aim_lat_{wid}.jsonl"
-    frame_out = f"/tmp/keen_aim_frame_{wid}.bmp"
+    os.environ["JVR_AGENT_SOCK"] = f"/tmp/jvr_aim_sock_{wid}"
+    latency_log = f"/tmp/jvr_aim_lat_{wid}.jsonl"
+    frame_out = f"/tmp/jvr_aim_frame_{wid}.bmp"
     # The pit fields are ignored by --task aim; they keep EpisodeConfig happy.
     cfg = EpisodeConfig(policy="agent", pit_near=10.0, pit_width=2, speed=0.07,
                         fog=0.0, seed=seed, delay=delay, repeat=1, model=model)

@@ -523,7 +523,7 @@ int main(int argc, char **argv)
     }
 
     SDL_Window *win = SDL_CreateWindow(
-        "Keen Raycaster — WASD/arrows move+turn, Space JUMP the pit, R reset, Esc quit",
+        "Judge vs. React raycaster — WASD/arrows move+turn, Space JUMP the pit, R reset, Esc quit",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         SCREEN_W, SCREEN_H, SDL_WINDOW_SHOWN);
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
@@ -570,7 +570,7 @@ int main(int argc, char **argv)
             if (e.type == SDL_QUIT) running = 0;
             if (e.type == SDL_KEYDOWN) {
                 if (e.key.keysym.sym == SDLK_ESCAPE) running = 0;
-                if (e.key.keysym.sym == SDLK_r) { RESET(); won = 0; SDL_SetWindowTitle(win, "Keen Raycaster — Space to JUMP the pit"); }
+                if (e.key.keysym.sym == SDLK_r) { RESET(); won = 0; SDL_SetWindowTitle(win, "Judge vs. React raycaster — Space to JUMP the pit"); }
                 if (e.key.keysym.sym == SDLK_SPACE && jz <= 0.0f && !won) jvz = JUMP_V0;
             }
         }

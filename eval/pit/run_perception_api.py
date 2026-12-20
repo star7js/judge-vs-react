@@ -175,8 +175,8 @@ def verdict(text: str) -> str | None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="eval/pit/data/perception_judgments_v2.jsonl")
-    ap.add_argument("--binary", default=os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster"))
-    ap.add_argument("--workdir", default="/tmp/keen_perception_v2")
+    ap.add_argument("--binary", default=os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster"))
+    ap.add_argument("--workdir", default="/tmp/jvr_perception_v2")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--skip-ollama", action="store_true")
     ap.add_argument("--only", nargs="*", default=None, help="subset of judge labels to run")

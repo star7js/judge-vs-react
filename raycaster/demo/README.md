@@ -31,7 +31,7 @@ wants the real-time feel and 60fps vsync. Build first: `cmake --build build`.
 ### Clear (blocking)
 ```bash
 rm -rf /tmp/rec && mkdir -p /tmp/rec
-SDL_VIDEODRIVER=dummy ./build/keen-raycaster --agent --record /tmp/rec/f &   # headless, blocking
+SDL_VIDEODRIVER=dummy ./build/jvr-raycaster --agent --record /tmp/rec/f &   # headless, blocking
 python3 pit_agent.py                                                          # rules agent clears the pit; game auto-exits ~40 frames after the win
 ffmpeg -y -framerate 30 -i /tmp/rec/f_%05d.bmp \
   -vf "scale=iw*3:ih*3:flags=neighbor" -pix_fmt yuv420p demo/ai_clears_pit.mp4
@@ -40,9 +40,9 @@ ffmpeg -y -framerate 30 -i /tmp/rec/f_%05d.bmp \
 ### Miss (real-time + latency)
 ```bash
 rm -rf /tmp/rec2 && mkdir -p /tmp/rec2
-./build/keen-raycaster --agent --realtime --record /tmp/rec2/f &             # on-screen, 60fps vsync
+./build/jvr-raycaster --agent --realtime --record /tmp/rec2/f &             # on-screen, 60fps vsync
 python3 pit_agent.py --latency 0.2                                            # 0.2s lag per decision
-sleep 14; pkill -f keen-raycaster; pkill -f pit_agent                         # ~14s captures several fall/reset cycles
+sleep 14; pkill -f jvr-raycaster; pkill -f pit_agent                         # ~14s captures several fall/reset cycles
 ffmpeg -y -framerate 60 -i /tmp/rec2/f_%05d.bmp \
   -vf "scale=iw*3:ih*3:flags=neighbor" -pix_fmt yuv420p demo/ai_misses_pit_latency.mp4
 ```

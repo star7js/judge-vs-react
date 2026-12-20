@@ -20,11 +20,11 @@ BLOCKING mode (game --agent, no --realtime) so lag becomes slow-mo, not a fall.
 
 Usage:
   # rules, blocking:
-  #   ./build/keen-raycaster --agent
+  #   ./build/jvr-raycaster --agent
   python3 pit_agent.py
 
   # vision, blocking (recommended): start the game exporting frames, then:
-  #   ./build/keen-raycaster --agent --frame-out /tmp/keen_ray_frame.bmp
+  #   ./build/jvr-raycaster --agent --frame-out /tmp/jvr_ray_frame.bmp
   uv run --with anthropic --with pillow python3 pit_agent.py \
       --backend vision --model claude-haiku-4-5
 """
@@ -37,7 +37,7 @@ import time
 
 # Same override the game honors (agent.c), so parallel game+agent pairs can
 # each use their own socket.
-SOCK = os.environ.get("KEEN_AGENT_SOCK") or "/tmp/keen_ray_agent.sock"
+SOCK = os.environ.get("JVR_AGENT_SOCK") or "/tmp/jvr_ray_agent.sock"
 
 # The vision model plays from the image alone — describe the task, ask for a
 # single-word verdict so the reply is tiny (cheap + low latency).
@@ -234,7 +234,7 @@ def main() -> None:
                          "ollama backend: e.g. llama3.2-vision:11b")
     ap.add_argument("--ollama-url", default="http://localhost:11434",
                     help="ollama backend: base URL of the local Ollama server")
-    ap.add_argument("--frame", default="/tmp/keen_ray_frame.bmp",
+    ap.add_argument("--frame", default="/tmp/jvr_ray_frame.bmp",
                     help="path the game writes frames to (--frame-out)")
     ap.add_argument("--latency", type=float, default=0.0,
                     help="rules backend: seconds per decision (simulate a slow call)")
