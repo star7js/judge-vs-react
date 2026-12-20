@@ -155,6 +155,6 @@ paths (Ollama) need no key. Sweeps:
 ## Origin
 
 This apparatus was extracted from a larger project exploring first-person
-Commander Keen-style play with vision models. The pit-jump task started as
+play with vision models. The pit-jump task started as
 "the hard part is judging jump depth from a flat frame" and became the
 measurement instrument here.
