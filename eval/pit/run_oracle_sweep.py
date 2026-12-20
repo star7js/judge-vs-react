@@ -34,14 +34,14 @@ def _run_episode(binary: str, cfg: EpisodeConfig, env: dict) -> dict:
     )
     if proc.returncode != 0:
         raise RuntimeError(
-            f"keen-raycaster exited with code {proc.returncode} for config "
+            f"jvr-raycaster exited with code {proc.returncode} for config "
             f"({_config_label(cfg)}).\nstderr:\n{proc.stderr}"
         )
 
     lines = [line for line in proc.stdout.splitlines() if line.strip()]
     if not lines:
         raise RuntimeError(
-            f"keen-raycaster produced no stdout output for config "
+            f"jvr-raycaster produced no stdout output for config "
             f"({_config_label(cfg)}).\nstderr:\n{proc.stderr}"
         )
     last_line = lines[-1]
@@ -49,14 +49,14 @@ def _run_episode(binary: str, cfg: EpisodeConfig, env: dict) -> dict:
         result = json.loads(last_line)
     except json.JSONDecodeError as exc:
         raise RuntimeError(
-            f"could not parse JSON from keen-raycaster output for config "
+            f"could not parse JSON from jvr-raycaster output for config "
             f"({_config_label(cfg)}): {exc}\nline was: {last_line!r}"
         ) from exc
 
     missing = set(ROW_KEYS) - set(result.keys())
     if missing:
         raise RuntimeError(
-            f"keen-raycaster output missing expected keys {sorted(missing)} "
+            f"jvr-raycaster output missing expected keys {sorted(missing)} "
             f"for config ({_config_label(cfg)}): {result!r}"
         )
 
@@ -87,7 +87,7 @@ def run_sweep(binary: str, configs: list[EpisodeConfig], out: str) -> int:
 
 
 def main() -> None:
-    binary = os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster")
+    binary = os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster")
     configs = grid()
     out_path = Path(DEFAULT_OUT)
     out_path.parent.mkdir(parents=True, exist_ok=True)

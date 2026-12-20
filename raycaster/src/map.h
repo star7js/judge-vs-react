@@ -43,7 +43,7 @@ typedef struct {
 } PitConfig;
 
 // Hand-authored test maze with a marked exit. De-risks first-person navigation
-// before wiring real Keen tile maps.
+// before wiring real tile maps.
 void map_load_test(Map *map);
 
 // Same 24x11 room as map_load_test, but with a parametric pit band

@@ -99,8 +99,8 @@ def main() -> None:
     ap.add_argument("--fog", type=float, required=True)
     ap.add_argument("--samples", type=int, default=3)
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--binary", default=os.environ.get("KEEN_BIN", str(REPO / "raycaster/build/keen-raycaster")))
-    ap.add_argument("--workdir", default="/tmp/keen_battery_fog")
+    ap.add_argument("--binary", default=os.environ.get("JVR_BIN", str(REPO / "raycaster/build/jvr-raycaster")))
+    ap.add_argument("--workdir", default="/tmp/jvr_battery_fog")
     ap.add_argument("--model", default=MODEL,
                     help="judge model (default the S5 judge; e.g. claude-haiku-4-5-20251001, "
                          "or an OpenAI id such as gpt-6.2-sol, which uses OPENAI_API_KEY)")

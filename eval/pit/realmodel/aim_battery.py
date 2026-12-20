@@ -75,8 +75,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--effort", default="high")
-    ap.add_argument("--binary", default=os.environ.get("KEEN_BIN", str(REPO / "raycaster/build/keen-raycaster")))
-    ap.add_argument("--workdir", default="/tmp/keen_aim_battery")
+    ap.add_argument("--binary", default=os.environ.get("JVR_BIN", str(REPO / "raycaster/build/jvr-raycaster")))
+    ap.add_argument("--workdir", default="/tmp/jvr_aim_battery")
     ap.add_argument("--out", default=None)
     ap.add_argument("--target-width", type=int, default=1,
                     help="target width in tiles (the committed battery and sweep use 1)")

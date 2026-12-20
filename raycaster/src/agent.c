@@ -11,12 +11,12 @@
 #include <stdlib.h>
 #include <errno.h>
 
-// Default socket path; override with KEEN_AGENT_SOCK so parallel episodes
+// Default socket path; override with JVR_AGENT_SOCK so parallel episodes
 // (one game+agent pair each) don't collide on a single socket.
-#define SOCK_PATH_DEFAULT "/tmp/keen_ray_agent.sock"
+#define SOCK_PATH_DEFAULT "/tmp/jvr_ray_agent.sock"
 static const char *sock_path(void)
 {
-    const char *p = getenv("KEEN_AGENT_SOCK");
+    const char *p = getenv("JVR_AGENT_SOCK");
     return (p && *p) ? p : SOCK_PATH_DEFAULT;
 }
 

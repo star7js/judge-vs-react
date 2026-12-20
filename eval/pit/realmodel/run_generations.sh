@@ -16,10 +16,10 @@
 # queueing time. A judge whose key is missing, or that the API refuses, is
 # reported and skipped, and the rest still run. A judge that already has a
 # file in the output directory is not run again (delete the file to redo it).
-# KEEN_GEN_DIR sets the output directory (default eval/pit/realmodel/generations),
+# JVR_GEN_DIR sets the output directory (default eval/pit/realmodel/generations),
 # for a second, independent run of the same batteries.
 cd "$(dirname "$0")/../../.." || exit 1
-OUT="${KEEN_GEN_DIR:-eval/pit/realmodel/generations}"
+OUT="${JVR_GEN_DIR:-eval/pit/realmodel/generations}"
 mkdir -p "$OUT"
 if [ $# -gt 0 ]; then
   MODELS=("$@")
@@ -39,10 +39,10 @@ for m in "${MODELS[@]}"; do
     ollama/*)
       # A local server answers one request at a time; a slow machine may need
       # more than the default 60 s per call.
-      KEEN_API_TIMEOUT="${KEEN_API_TIMEOUT:-300}" \
+      JVR_API_TIMEOUT="${JVR_API_TIMEOUT:-300}" \
       uv run --with anthropic --with openai --with pillow python3 eval/pit/realmodel/battery_fog.py \
         --fog 0 --samples 3 --edge-samples 10 --model "$m" --workers 1 \
-        --effort "${KEEN_LOCAL_EFFORT:-default}" --out "$f" ;;
+        --effort "${JVR_LOCAL_EFFORT:-default}" --out "$f" ;;
     claude-sonnet-4-6|claude-haiku-4-5*|gpt-*|gemini-*)
       uv run --with anthropic --with openai --with pillow python3 eval/pit/realmodel/battery_fog.py \
         --fog 0 --samples 3 --edge-samples 10 --model "$m" --out "$f" ;;

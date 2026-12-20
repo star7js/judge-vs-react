@@ -845,7 +845,7 @@ def main() -> None:
     parser.add_argument("--edge", default="eval/pit/data/oracle_edge_sweep.jsonl")
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--repeat-sweep", default=DEFAULT_REPEAT_SWEEP)
-    parser.add_argument("--binary", default=os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster"))
+    parser.add_argument("--binary", default=os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster"))
     args = parser.parse_args()
 
     out_dir = Path(args.out)

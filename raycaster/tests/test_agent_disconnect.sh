@@ -6,8 +6,8 @@
 # that never jumped. The game must exit nonzero and print no result row.
 set -euo pipefail
 cd "$(dirname "$0")/.."            # raycaster/
-BIN=./build/keen-raycaster
-export KEEN_AGENT_SOCK=/tmp/keen_ray_test_disconnect_$$.sock
+BIN=./build/jvr-raycaster
+export JVR_AGENT_SOCK=/tmp/jvr_ray_test_disconnect_$$.sock
 OUT=$(mktemp)
 # Both agent-driven tasks: the pit and the rendered aim scene.
 for TASK_ARGS in "--pit-near 10 --pit-width 2" "--task aim"; do
@@ -21,7 +21,7 @@ import os, socket, time
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 for _ in range(50):
     try:
-        s.connect(os.environ["KEEN_AGENT_SOCK"]); break
+        s.connect(os.environ["JVR_AGENT_SOCK"]); break
     except OSError:
         time.sleep(0.1)
 buf = b""

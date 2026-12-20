@@ -22,7 +22,7 @@ DELAYS = list(range(0, 41))   # width 1 crosses r = 1 near D = 30
 
 
 def main() -> None:
-    binary = os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster")
+    binary = os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster")
     configs = grid(pit_width=PIT_WIDTHS, fog=[0.0], delay=DELAYS, repeat=[1], seed=[0])
     out = Path(DEFAULT_OUT)
     print(f"Running oracle edge sweep: {len(configs)} configs -> {out}")

@@ -2,7 +2,7 @@ import json, os, tempfile
 from eval.pit.config import grid
 from eval.pit.run_oracle_sweep import run_sweep
 
-BIN = os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster")
+BIN = os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster")
 
 def test_small_sweep_writes_valid_rows():
     cfgs = grid(pit_width=[2], fog=[0.0], delay=[0, 20], seed=list(range(3)))

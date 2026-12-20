@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."            # raycaster/
-BIN=./build/keen-raycaster
+BIN=./build/jvr-raycaster
 OUT=$(mktemp)
 SDL_VIDEODRIVER=dummy $BIN --episode --policy agent \
   --pit-near 10 --pit-width 2 --seed 1 --delay 0 --repeat 1 >"$OUT" 2>/dev/null &

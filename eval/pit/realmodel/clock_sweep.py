@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # Slow clocks need up to ~93 calls per episode; the runner's default is 120 s.
-os.environ.setdefault("KEEN_VLM_TIMEOUT", "1800")
+os.environ.setdefault("JVR_VLM_TIMEOUT", "1800")
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO))
 
@@ -37,7 +37,7 @@ from eval.pit.config import EpisodeConfig  # noqa: E402
 import eval.pit.run_vlm as rv  # noqa: E402
 
 rv.PIT_AGENT = HERE / "sweep_agent.py"
-BINARY = str(REPO / "raycaster" / "build" / "keen-raycaster")
+BINARY = str(REPO / "raycaster" / "build" / "jvr-raycaster")
 MODEL = "claude-sonnet-4-6"
 # Seconds of wall-clock per sim tick. 1/60 is the sim's native rate (the
 # regime the latency table places models in); the window is W/v = 15.4 ticks
@@ -55,9 +55,9 @@ AIM_CLOCKS = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 6.0]
 def run_one(job):
     clock_s, seed, backend, model, fixed_latency, effort, commit_k, task = job
     wid = os.getpid()
-    os.environ["KEEN_AGENT_SOCK"] = f"/tmp/keen_clock_sock_{wid}"
-    latency_log = f"/tmp/keen_clock_lat_{wid}.jsonl"
-    frame_out = f"/tmp/keen_clock_frame_{wid}.bmp"
+    os.environ["JVR_AGENT_SOCK"] = f"/tmp/jvr_clock_sock_{wid}"
+    latency_log = f"/tmp/jvr_clock_lat_{wid}.jsonl"
+    frame_out = f"/tmp/jvr_clock_frame_{wid}.bmp"
     cfg = EpisodeConfig(policy="agent", pit_near=10.0, pit_width=2, speed=0.07,
                         fog=0.0, seed=seed, delay=0, repeat=1, model=model)
     extra = ["--clock-s", repr(clock_s), "--effort", effort, "--commit-k", str(commit_k)]

@@ -9,7 +9,7 @@ import pytest
 from eval.pit.analyze import ratio, transition_fit, load_jsonl
 from eval.pit.run_aim_sweep import run_sweep
 
-BIN = os.environ.get("KEEN_BIN", "raycaster/build/keen-raycaster")
+BIN = os.environ.get("JVR_BIN", "raycaster/build/jvr-raycaster")
 _HAS_BIN = Path(BIN).exists()
 skip_no_bin = pytest.mark.skipif(not _HAS_BIN, reason=f"sim binary not built at {BIN}")
 

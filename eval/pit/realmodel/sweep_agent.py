@@ -14,7 +14,7 @@ shipped agent is unchanged. Differences, all documented in the paper:
     ~90 consulted approach frames.
   * API calls retry with backoff (a dead agent mid-episode silently walks the
     player into the pit).
-  * Socket path honors KEEN_AGENT_SOCK so parallel episodes don't collide.
+  * Socket path honors JVR_AGENT_SOCK so parallel episodes don't collide.
 
 Driven by boundary_sweep.py; validated frame-by-frame by battery.py
 (battery_v4_high.json: 108 approach frames x 3 samples, zero far-field JUMPs,
@@ -31,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import judge_api  # noqa: E402
 
-SOCK = os.environ.get("KEEN_AGENT_SOCK", "/tmp/keen_ray_agent.sock")
+SOCK = os.environ.get("JVR_AGENT_SOCK", "/tmp/jvr_ray_agent.sock")
 
 # The vision model plays from the image alone — describe the task, ask for a
 # single-word verdict so the reply is tiny (cheap + low latency).
@@ -313,7 +313,7 @@ def main() -> None:
                          "ollama backend: e.g. llama3.2-vision:11b")
     ap.add_argument("--ollama-url", default="http://localhost:11434",
                     help="ollama backend: base URL of the local Ollama server")
-    ap.add_argument("--frame", default="/tmp/keen_ray_frame.bmp",
+    ap.add_argument("--frame", default="/tmp/jvr_ray_frame.bmp",
                     help="path the game writes frames to (--frame-out)")
     ap.add_argument("--latency", type=float, default=0.0,
                     help="rules backend: seconds per decision (simulate a slow call)")

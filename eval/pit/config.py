@@ -1,7 +1,7 @@
 """Config grid + row schema for the pit-jump experiment sweep.
 
 `EpisodeConfig` describes one invocation of the C sim
-(`raycaster/build/keen-raycaster --episode ...`); `grid()` enumerates the
+(`raycaster/build/jvr-raycaster --episode ...`); `grid()` enumerates the
 cartesian product of swept axes for a full experiment sweep; `ROW_KEYS` is
 the exact, ordered set of JSON keys the C sim prints on its one-line
 `--episode` output, used by a later task to validate raw C output rows.
