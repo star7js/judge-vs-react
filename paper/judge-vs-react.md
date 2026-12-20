@@ -6,63 +6,32 @@
 
 ## Abstract
 
-A vision-language-model (VLM) agent that must time one action in a
-first-person scene can fail two ways that aggregate game scores cannot pull
-apart: misjudge the scene, or judge correctly and act too late. We show the
-conflation concretely. A closed-loop Sonnet 4.6 agent, judging every frame of
-a deterministic first-person pit-jump task itself, clears **41/72** episodes in
-clear weather and **41/72** under fog, for opposite reasons: 36 correct
-in-window decisions plus 5 early misjudgements carried into the window by the
-control delay, versus 19 plus 22. Fog spread the judge's commit point from one
-tick to five and raised early commits from 9 to 35; the delay rescued most of
-the damage. All 144 episodes obey one rule: the episode clears iff the commit
-position plus the distance travelled during the delay lands in the window.
-Same score, different agents. A second, cheaper judge (Haiku 4.5) through the
-same grid commits two ticks later and its cliff moves by exactly two ticks
-(`r* = 0.96`); its early commits are far-field first-passage errors no delay
-can rescue, and it clears 26/72, as the same equation predicts from its
-commit distribution. On a second scene, a rendered aiming task, the Sonnet
-judge commits one to five ticks inside a twelve-tick window instead of at its
-edge, and its cliff moves to `r* = 0.65`, where its commit offset puts it and
-where its offline frame battery had put it before the sweep was run; all 72 of
-those episodes obey the same rule. Removing the delay knob and sweeping the clock
-instead, so that the judge's own latency is the delay, the same judge clears
-0/30 episodes until `r` falls below 1/3 (two consecutive JUMPs must fit the
-window) and 18/18 once the clock is slow enough; in between, 10 of 11
-failures are a single event, a 15–30 s deliberation on the frame just before
-the window, where the model answers in 2.6 s everywhere else. At low effort the stall is gone and the same frames
-are misjudged instead (54% false JUMP), so the judge commits early in 58/72
-episodes and clears 8/72. In real time the budget is the longest latency on
-the approach, the longest one falls on the hardest frame, and effort trades
-that stall for a first-passage failure on the same frames. The stall recurs on
-the aiming scene, on the frames around the window's near edge (median 11.7 s
-against 3.7 s). A judge from a second vendor, GPT-6.2 Sol, obeys the same
-landing rule at the commit its battery predicted (30/72, as forecast before the
-sweep), but answers every frame in a flat 1.1 s and neither stalls nor
-misjudges, so the stall is the Sonnet judge's and not the task's.
-
-The apparatus reduces an episode to one decision, labels it in- or
-out-of-window from the sim's own dynamics, and injects a control delay `D` so
-that lateness varies independently of judgment. In the coordinate `r = v·D / W`
-a leading-edge policy clears iff `r < 1` by construction; oracle sweeps
-(`r* = 1.04` on the pit, `0.98` on an aiming task) confirm that the apparatus
-reproduces this and serve as calibration, not as a law. Swept through that
-boundary, the same Sonnet agent clears **32/32** in-window decisions below
-`r ≈ 1` and **0/26** above it (`r* = 1.05`) with nothing varied but the delay.
-Its commit point is nearly deterministic (63/72 within one tick), so the
-transition is a step, not a psychometric curve, and because it is asked on
-every one of ~90 approach frames, a 1–2% per-frame false-JUMP rate fires
-almost surely somewhere unless a commit rule suppresses it.
-
-On a balanced 100-frame perception battery through the API, no model judges
-the depth cue unprompted; every hosted model does once the prompt names it
-(91–99%), fog then costs the smallest most (Haiku 97% to 68%), and a local 7B
-model answers constantly either way: perception of this scene is a property of
-the prompt. Five real models' decision latencies all exceed the task's 257 ms
-window (`r ≈ 4–47`), so none can act in time in real time, yet the same
-decisions succeed paused. "VLMs are too slow to play games" is partly an
-artifact of the time regime they are benchmarked in, and an aggregate score
-cannot tell a good judge from a lucky one.
+A vision-language model that must time one action can fail by misjudging
+the scene or by judging correctly and acting too late, and a score cannot
+tell which. We separate the two in a deterministic first-person task where
+an episode is one decision, labelled from the sim's own dynamics, with a
+control delay `D` injected independently of judgment, so lateness is
+`r = v·D/W` for a window `W`. Across 504 closed-loop episodes with three
+judges from two vendors (Sonnet 4.6, Haiku 4.5, GPT-6.2 Sol) on two scenes,
+one rule decides every outcome: the action lands in the window or it does
+not. A judge that commits a fraction `δ` into the window fails beyond
+`r = 1 − δ`, so its cliff is set by where it commits, not by how well
+it sees: `r* = 1.05`, 0.96 and 0.94 on a pit jump, and 0.65,
+0.81, 0.89 on an aiming task as the target widens and the judge stays
+about five ticks late. A three-sample offline frame battery predicts each
+judge's commit point, and its score to within four episodes of 72; three
+such forecasts were recorded before their sweeps. Scores mislead in both
+directions: one judge clears 41/72 in clear weather and in fog for opposite
+reasons, and a judge with no error in 6,768 frames scores below one that
+anticipates the cue (30 against 41). With the judge's own latency as the
+delay, Sonnet stalls for 10–32 s on the ambiguous frames at the window's
+edge, and lower effort trades the stall for misjudgment; GPT-6.2 Sol
+answers in a flat 1.1 s, so the stall belongs to the judge, not the task.
+No model reads the depth cue unprompted and every hosted model does once
+the prompt names it; every measured latency exceeds the 257 ms window
+(`r ≈ 4–47`), yet the same decisions succeed paused. Real-time
+scores conflate perception, commit position and latency; a per-episode
+decomposition separates them.
 
 ## 1. Introduction
 
@@ -916,6 +885,17 @@ coupling is not forced by the task: GPT-6.2 Sol answers all 6,768 of its frames
 correctly in a flat 1.1 s (§4.6) and has neither failure. What every judge
 keeps is its commit offset.
 
+The three pit judges also make the point about scores from the other side.
+GPT-6.2 Sol is the most accurate of them, with no wrong answer in 6,768 frames,
+and it clears 30/72. Sonnet commits early in nine episodes and clears 41/72,
+because it answers JUMP one to two frames before the cue the prompt names is
+literally present and so leaves the delay two more ticks. Under delay the
+higher score goes to the judge that leads the cue, not to the one that reads it
+exactly, and for a known delay `D` the commits that clear begin `v·D` before
+the window opens, on frames a per-frame labeller would mark as errors. None of
+these judges was told its delay; whether one can lead the cue by a stated amount is
+untested.
+
 That coupling is the paper's practical lesson. In the apparatus the two axes
 are separable, and a pausable or turn-based deployment converts every
 slow-but-accurate model we measured from failing to viable with no change to
@@ -985,8 +965,10 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 Extending the real-model sweeps to more models, pit and target widths; more
 seeds on the aiming scene, where the commit point already spreads inside the
 window, to trace the graded transition of §4.7 as a psychometric curve; a multi-provider latency
-panel (Gemini/GPT + more open VLMs); a human psychophysics arm; and
-multi-decision tasks, to test whether real judges have a stable enough commit
+panel (Gemini/GPT + more open VLMs); a human psychophysics arm; a judge told
+its own delay, to test whether a VLM can lead the cue by a stated amount
+instead of reacting to it; a real-time clock sweep for a judge whose latency is
+flat (GPT-6.2 Sol); and multi-decision tasks, to test whether real judges have a stable enough commit
 point for `r` to stay predictive beyond single reflexes.
 
 ## Appendix A. Calibration details
