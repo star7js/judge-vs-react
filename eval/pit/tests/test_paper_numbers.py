@@ -596,6 +596,7 @@ def test_battery_predicts_sweeps():
         "Sonnet 4.6, pit, clear": (91, 91, 0, 9, 42.0, 41),
         "Sonnet 4.6, pit, fog 1": (89, 90, 48, 35, 44.7, 41),
         "Haiku 4.5, pit, clear": (93, 93, 0, 11, 30.0, 26),
+        "GPT-6.2 Sol, pit, clear": (93, 93, 0, 0, 30.0, 30),
         "Sonnet 4.6, aim scene": (47, 49, 0, 0, 36.7, 37),
         "Sonnet 4.6, aim scene, 2-tile target": (43, 43, 0, 0, 54.0, 55),
         "Sonnet 4.6, aim scene, 3-tile target": (37, 37, 0, 0, 62.0, 64),
@@ -888,3 +889,110 @@ def test_aim_modal_commit_is_the_fifth_in_window_tick_at_every_width():
         rows = _rows(os.path.join("..", "realmodel", name))
         tk = [r["decision_tick"] for r in rows]
         assert max(set(tk), key=tk.count) == first_in[w] + 4
+
+
+def _realmodel_module(name):
+    import importlib.util
+    path = os.path.join(DATA, "..", "realmodel", f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_judge_api_routes_by_model_id():
+    # The vendor-neutral judge call: which SDK, which key, which request.
+    j = _realmodel_module("judge_api")
+    assert j.provider_of("claude-sonnet-4-6") == "anthropic" and j.provider_of("claude-haiku-4-5-20251001") == "anthropic"
+    assert j.provider_of("gpt-6.2-sol") == "openai" and j.provider_of("gpt-6-luna") == "openai"
+    assert j.key_env("gpt-6.2-sol") == "OPENAI_API_KEY" and j.key_env("claude-sonnet-4-6") == "ANTHROPIC_API_KEY"
+    # File-name tags: the Claude sweeps keep the names they were committed under.
+    assert j.model_tag("claude-sonnet-4-6") == "sonnet" and j.model_tag("claude-haiku-4-5-20251001") == "haiku"
+    assert j.model_tag("gpt-6.2-sol") == "gpt-6.2-sol"
+    # The Anthropic request is the one every committed sweep was made with.
+    a = j.anthropic_request("claude-sonnet-4-6", "high", "QUJD", "prompt")
+    assert a["thinking"] == {"type": "adaptive"} and a["output_config"] == {"effort": "high"} and a["max_tokens"] == 1500
+    assert [c["type"] for c in a["messages"][0]["content"]] == ["image", "text"]
+    assert a["messages"][0]["content"][0]["source"] == {"type": "base64", "media_type": "image/png", "data": "QUJD"}
+    h = j.anthropic_request("claude-haiku-4-5-20251001", "high", "QUJD", "prompt")
+    assert h["thinking"] == {"type": "enabled", "budget_tokens": 2048} and "output_config" not in h
+    # The OpenAI request: Responses API, image first, same prompt, effort passed through.
+    o = j.openai_request("gpt-6.2-sol", "high", "QUJD", "prompt")
+    assert sorted(o) == ["input", "model", "reasoning"] and o["reasoning"] == {"effort": "high"}
+    assert o["input"][0]["content"] == [
+        {"type": "input_image", "image_url": "data:image/png;base64,QUJD"},
+        {"type": "input_text", "text": "prompt"},
+    ]
+
+    class _Resp:
+        output_text = "yes\nJUMP"
+        usage = type("U", (), {"input_tokens": 11, "output_tokens": 5})()
+
+    class _Client:
+        def __init__(self): self.responses = self
+        def create(self, **kw): self.seen = kw; return _Resp()
+
+    c = _Client()
+    assert j.ask(c, "gpt-6.2-sol", "low", "QUJD", "p") == ("yes\nJUMP", {"input_tokens": 11, "output_tokens": 5})
+    assert c.seen["reasoning"] == {"effort": "low"}
+
+
+def test_pit_forecast_reproduces_the_committed_judges():
+    # The pre-sweep forecast used for a new judge, checked on the judges that
+    # have sweeps: it must agree with the battery-prediction table.
+    m = _realmodel_module("predict_from_battery")
+    here = os.path.join(DATA, "..", "realmodel")
+    f = m.pit_forecast(json.load(open(os.path.join(here, "battery_v4_high.json"))))
+    assert {t: (x, round(p, 2)) for t, (x, p) in f["commit"].items()} == {91: (8.94, 1.0)}
+    assert (round(f["cleared"], 1), f["n"], round(f["early_of_n"], 1)) == (42.0, 72, 0.0)
+    assert (f["last_full_delay"], f["first_zero_delay"]) == (16, 17)
+    h = m.pit_forecast(json.load(open(os.path.join(here, "battery_v4_high_fog0_haiku.json"))))
+    assert list(h["commit"]) == [93] and round(h["cleared"], 1) == 30.0
+    assert (h["last_full_delay"], h["first_zero_delay"]) == (14, 15)
+
+
+def test_gpt_boundary_sweep():
+    # "A third judge, from a second vendor": GPT-6.2 Sol through the pit grid
+    # (PREDICTIONS.md, recorded 2026-12-17 before the sweep). 72/72 commits
+    # at x = 9.08; 6/6 at each delay through D = 14, 0/6 from D = 15; 30/72;
+    # r* = 0.94; no early commit; no wrong answer on any of 6,768 frames;
+    # latency flat at a median 1.1 s, including at the window's near edge.
+    from eval.pit.analyze import delay_sweep_expectation, ratio, transition_fit
+    rows = _rows(os.path.join("..", "realmodel", "gpt-6.2-sol_boundary_sweep.jsonl"))
+    assert len(rows) == 72 and len({(r["delay"], r["seed"]) for r in rows}) == 72
+    assert all(r["model"] == "gpt-6.2-sol" and r["effort"] == "high" and r["fog"] == 0.0 for r in rows)
+    assert all(r["decision_x"] == 9.08 and r["decision_tick"] == 93 and r["in_window"] == 1 for r in rows)
+    by_delay = {}
+    for r in rows:
+        c = by_delay.setdefault(r["delay"], [0, 0])
+        c[0] += r["cleared"]; c[1] += 1
+    assert sorted(by_delay) == [0, 4, 8, 12, 14, 15, 16, 17, 18, 20, 24, 31]
+    assert all(by_delay[d] == [6, 6] for d in (0, 4, 8, 12, 14))
+    assert all(by_delay[d] == [0, 6] for d in (15, 16, 17, 18, 20, 24, 31))
+    assert sum(r["cleared"] for r in rows) == 30
+    assert all(r["cleared"] == (8.921 <= r["decision_x"] + 0.07 * r["delay"] <= 10.065) for r in rows)
+    fit = transition_fit([ratio(r, source="delay") for r in rows], [r["cleared"] for r in rows])
+    assert round(fit["r_star"], 2) == 0.94 and 0.91 <= fit["r_star"] <= 0.97      # the predicted band
+    assert round((9.08 - 8.921) / 1.078, 2) == 0.15 and round((10.065 - 9.08) / 1.078, 2) == 0.91
+    e = delay_sweep_expectation(rows, sorted(by_delay), per_delay=6)
+    assert round(e["expected"], 1) == 30.0
+    # Every answer, frame by frame: WAIT through x = 8.94, JUMP at 9.01 and 9.08.
+    calls = [(round(px, 2), a) for r in rows for px, _, a in r["call_log"]]
+    assert len(calls) == 6768 == sum(r["n_calls"] for r in rows)
+    assert all(r["n_calls"] == r["decision_tick"] + 1 and r["n_retried_calls"] == 0 for r in rows)
+    assert all(a == "none" for px, a in calls if px < 9.0) and sum(1 for px, a in calls if px < 9.0) == 6624
+    assert all(a == "jump" for px, a in calls if px > 9.0) and sum(1 for px, a in calls if px > 9.0) == 144
+    # No deliberation stall: the prediction was "under twice the far-field
+    # median on x in [8.80, 9.01], and under 5% of those calls over 10 s".
+    m = _realmodel_module("fig_realmodel")
+    bands = m.latency_bands(rows)
+    far, edge = bands[(2.5, 7.99)], bands[(8.80, 9.01)]
+    assert (round(far["median"], 2), round(edge["median"], 2), round(edge["p90"], 2)) == (1.10, 1.12, 1.54)
+    assert edge["median"] < 2 * far["median"] and edge["over_10s"] < 0.05
+    assert (edge["n"], round(edge["over_10s"] * edge["n"])) == (288, 1)
+    lat = [l for r in rows for _, l, _ in r["call_log"]]
+    assert (round(statistics.median(lat), 1), sum(l > 10 for l in lat), sum(l > 60 for l in lat)) == (1.1, 6, 0)
+    # The battery it was predicted from: 0/3 through 8.94, 3/3 from 9.01, two answer strings.
+    b = json.load(open(os.path.join(DATA, "..", "realmodel", "battery_v4_high_fog0_gpt-6.2-sol.json")))
+    assert all(x["jump"] == (3 if x["px"] >= 9.0 else 0) and x["n"] == 3 for x in b)
+    assert {t for x in b for t in x["raw"]} == {"tiles\nWAIT", "black\nJUMP"}

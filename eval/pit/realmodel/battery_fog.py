@@ -25,13 +25,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import anthropic
 from PIL import Image
 
 HERE = Path(__file__).parent
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(HERE))
-from sweep_agent import VISION_PROMPT, thinking_kwargs  # noqa: E402  (the S5 judge's prompt)
+import judge_api  # noqa: E402
+from sweep_agent import VISION_PROMPT  # noqa: E402  (the S5 judge's prompt)
 
 W_LO, W_HI = 8.921, 9.999
 PIT_NEAR = 10.0
@@ -61,22 +61,21 @@ def b64_of(path: str) -> str:
     return base64.standard_b64encode(buf.getvalue()).decode()
 
 
-def ask(client, model: str, b64: str) -> tuple[bool, dict]:
+def ask(client, model: str, b64: str, effort: str = "high") -> tuple[bool, dict, str, float]:
+    """(said JUMP, token usage, raw answer, seconds for the successful call)."""
     for attempt in range(8):
         try:
-            r = client.messages.create(
-                model=model, **thinking_kwargs(model),
-                messages=[{"role": "user", "content": [
-                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
-                    {"type": "text", "text": VISION_PROMPT}]}],
-            )
+            t0 = time.time()
+            text, usage = judge_api.ask(client, model, effort, b64, VISION_PROMPT)
+            dt = time.time() - t0
             break
-        except Exception:
+        except Exception as exc:
             if attempt == 7:
                 raise
+            if attempt == 0:
+                print(f"  API error, retrying: {exc}", flush=True)
             time.sleep(min(2.0 * 2 ** attempt, 60))
-    text = "".join(b.text for b in r.content if b.type == "text").strip().upper()
-    return "JUMP" in text, {"input_tokens": r.usage.input_tokens, "output_tokens": r.usage.output_tokens}
+    return "JUMP" in text.strip().upper(), usage, text.strip(), dt
 
 
 def main() -> None:
@@ -87,29 +86,43 @@ def main() -> None:
     ap.add_argument("--binary", default=os.environ.get("KEEN_BIN", str(REPO / "raycaster/build/keen-raycaster")))
     ap.add_argument("--workdir", default="/tmp/keen_battery_fog")
     ap.add_argument("--model", default=MODEL,
-                    help="judge model (default the S5 judge; e.g. claude-haiku-4-5-20251001)")
+                    help="judge model (default the S5 judge; e.g. claude-haiku-4-5-20251001, "
+                         "or an OpenAI id such as gpt-6.2-sol, which uses OPENAI_API_KEY)")
+    ap.add_argument("--effort", default="high",
+                    help="thinking/reasoning effort (default high, the S5 judge's)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
 
-    tag = "" if a.model == MODEL else "_" + a.model.split("-")[1]   # e.g. _haiku
-    out = Path(a.out) if a.out else HERE / f"battery_v4_high_fog{a.fog:.0f}{tag}.json"
+    if not os.environ.get(judge_api.key_env(a.model)):
+        sys.exit(f"{judge_api.key_env(a.model)} is not set (needed for {a.model})")
+    tag = "" if a.model == MODEL else "_" + judge_api.model_tag(a.model)   # e.g. _haiku, _gpt-6.2-sol
+    eff = "" if a.effort == "high" else f"_{a.effort}"
+    out = Path(a.out) if a.out else HERE / f"battery_v4_high_fog{a.fog:.0f}{tag}{eff}.json"
     workdir = Path(a.workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     rows = render(a.binary, workdir, a.fog)
-    client = anthropic.Anthropic()
+    client = judge_api.make_client(a.model)
 
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         b64s = list(pool.map(b64_of, [r["path"] for r in rows]))
         jobs = [(i, s) for i in range(len(rows)) for s in range(a.samples)]
-        results = list(pool.map(lambda j: ask(client, a.model, b64s[j[0]]), jobs))
+        results = list(pool.map(lambda j: ask(client, a.model, b64s[j[0]], a.effort), jobs))
 
     jumps = [0] * len(rows)
+    raws: list[list[str]] = [[] for _ in rows]
+    lats: list[list[float]] = [[] for _ in rows]
     usage = {"input_tokens": 0, "output_tokens": 0}
-    for (i, _), (j, u) in zip(jobs, results):
+    for (i, _), (j, u, text, dt) in zip(jobs, results):
         jumps[i] += int(j)
+        raws[i].append(text)
+        lats[i].append(round(dt, 2))
         for k in usage:
             usage[k] += u[k]
-    battery = [{"px": r["px"], "jump": jumps[i], "n": a.samples} for i, r in enumerate(rows)]
+    # "px", "jump", "n" are the schema the earlier batteries have; "raw" and
+    # "latency_s" are extra, so a new judge's answers and its per-frame
+    # latency can be inspected without re-running it.
+    battery = [{"px": r["px"], "jump": jumps[i], "n": a.samples, "raw": raws[i], "latency_s": lats[i]}
+               for i, r in enumerate(rows)]
     out.write_text(json.dumps(battery))
 
     line = "".join("J" if b["jump"] == b["n"] else ("j" if b["jump"] else ".") for b in battery)
@@ -122,6 +135,16 @@ def main() -> None:
     print(f"in-window frames not unanimous (px, count): {missed}")
     print(f"first JUMP at px={first}; wrote {out}")
     print(f"token usage: {usage}")
+    all_l = sorted(x for v in lats for x in v)
+    near = sorted(x for b, v in zip(battery, lats) if 8.6 <= b["px"] < W_LO + 0.2 for x in v)
+    if all_l and near:
+        print(f"latency per call: median {all_l[len(all_l) // 2]:.1f}s overall, "
+              f"{near[len(near) // 2]:.1f}s on the frames around the window's near edge (px 8.6-9.1), "
+              f"max {all_l[-1]:.1f}s")
+    odd = sorted({t.replace(chr(10), ' / ')[:60] for v in raws for t in v
+                  if "JUMP" not in t.upper() and "WAIT" not in t.upper()})
+    if odd:
+        print(f"answers with neither JUMP nor WAIT ({len(odd)} distinct), e.g.: {odd[:3]}")
 
 
 if __name__ == "__main__":

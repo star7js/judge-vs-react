@@ -6,60 +6,32 @@
 
 ## Abstract
 
-A vision-language-model (VLM) agent that must time one action in a
-first-person scene can fail two ways that aggregate game scores cannot pull
-apart: misjudge the scene, or judge correctly and act too late. We show the
-conflation concretely. A closed-loop Sonnet 4.6 agent, judging every frame of
-a deterministic first-person pit-jump task itself, clears **41/72** episodes in
-clear weather and **41/72** under fog, for opposite reasons: 36 correct
-in-window decisions plus 5 early misjudgements carried into the window by the
-control delay, versus 19 plus 22. Fog spread the judge's commit point from one
-tick to five and raised early commits from 9 to 35; the delay rescued most of
-the damage. All 144 episodes obey one rule: the episode clears iff the commit
-position plus the distance travelled during the delay lands in the window.
-Same score, different agents. A second, cheaper judge (Haiku 4.5) through the
-same grid commits two ticks later and its cliff moves by exactly two ticks
-(`r* = 0.96`); its early commits are far-field first-passage errors no delay
-can rescue, and it clears 26/72, as the same equation predicts from its
-commit distribution. On a second scene, a rendered aiming task, the Sonnet
-judge commits one to five ticks inside a twelve-tick window instead of at its
-edge, and its cliff moves to `r* = 0.65`, where its commit offset puts it and
-where its offline frame battery had put it before the sweep was run; all 72 of
-those episodes obey the same rule. Removing the delay knob and sweeping the clock
-instead, so that the judge's own latency is the delay, the same judge clears
-0/30 episodes until `r` falls below 1/3 (two consecutive JUMPs must fit the
-window) and 18/18 once the clock is slow enough; in between, 10 of 11
-failures are a single event, a 15–30 s deliberation on the frame just before
-the window, where the model answers in 2.6 s everywhere else. At low effort the stall is gone and the same frames
-are misjudged instead (54% false JUMP), so the judge commits early in 58/72
-episodes and clears 8/72. In real time the budget is the longest latency on
-the approach, the longest one falls on the hardest frame, and effort trades
-that stall for a first-passage failure on the same frames. The stall recurs on
-the aiming scene, on the frames around the window's near edge (median 11.7 s
-against 3.7 s).
-
-The apparatus reduces an episode to one decision, labels it in- or
-out-of-window from the sim's own dynamics, and injects a control delay `D` so
-that lateness varies independently of judgment. In the coordinate `r = v·D / W`
-a leading-edge policy clears iff `r < 1` by construction; oracle sweeps
-(`r* = 1.04` on the pit, `0.98` on an aiming task) confirm that the apparatus
-reproduces this and serve as calibration, not as a law. Swept through that
-boundary, the same Sonnet agent clears **32/32** in-window decisions below
-`r ≈ 1` and **0/26** above it (`r* = 1.05`) with nothing varied but the delay.
-Its commit point is nearly deterministic (63/72 within one tick), so the
-transition is a step, not a psychometric curve, and because it is asked on
-every one of ~90 approach frames, a 1–2% per-frame false-JUMP rate fires
-almost surely somewhere unless a commit rule suppresses it.
-
-On a balanced 100-frame perception battery through the API, no model judges
-the depth cue unprompted; every hosted model does once the prompt names it
-(91–99%), fog then costs the smallest most (Haiku 97% to 68%), and a local 7B
-model answers constantly either way: perception of this scene is a property of
-the prompt. Five real models' decision latencies all exceed the task's 257 ms
-window (`r ≈ 4–47`), so none can act in time in real time, yet the same
-decisions succeed paused. "VLMs are too slow to play games" is partly an
-artifact of the time regime they are benchmarked in, and an aggregate score
-cannot tell a good judge from a lucky one.
+A vision-language model that must time one action can fail by misjudging
+the scene or by judging correctly and acting too late, and a score cannot
+tell which. We separate the two in a deterministic first-person task where
+an episode is one decision, labelled from the sim's own dynamics, with a
+control delay `D` injected independently of judgment, so lateness is
+`r = v·D/W` for a window `W`. Across 504 closed-loop episodes with three
+judges from two vendors (Sonnet 4.6, Haiku 4.5, GPT-6.2 Sol) on two scenes,
+one rule decides every outcome: the action lands in the window or it does
+not. A judge that commits a fraction `δ` into the window fails beyond
+`r = 1 − δ`, so its cliff is set by where it commits, not by how well
+it sees: `r* = 1.05`, 0.96 and 0.94 on a pit jump, and 0.65,
+0.81, 0.89 on an aiming task as the target widens and the judge stays
+about five ticks late. A three-sample offline frame battery predicts each
+judge's commit point, and its score to within four episodes of 72; three
+such forecasts were recorded before their sweeps. Scores mislead in both
+directions: one judge clears 41/72 in clear weather and in fog for opposite
+reasons, and a judge with no error in 6,768 frames scores below one that
+anticipates the cue (30 against 41). With the judge's own latency as the
+delay, Sonnet stalls for 10–32 s on the ambiguous frames at the window's
+edge, and lower effort trades the stall for misjudgment; GPT-6.2 Sol
+answers in a flat 1.1 s, so the stall belongs to the judge, not the task.
+No model reads the depth cue unprompted and every hosted model does once
+the prompt names it; every measured latency exceeds the 257 ms window
+(`r ≈ 4–47`), yet the same decisions succeed paused. Real-time
+scores conflate perception, commit position and latency; a per-episode
+decomposition separates them.
 
 ## 1. Introduction
 
@@ -105,7 +77,9 @@ the boundary are *delay-rescued misjudgments*. Around it:
   `r* = 0.96`, two ticks earlier than Sonnet's because it commits two ticks
   later; its early commits are far-field first-passage errors that no delay
   can rescue; 26/72, as the sweep equation predicts from its commit
-  distribution.
+  distribution. A third judge from a second vendor, GPT-6.2 Sol, commits where
+  Haiku does in 72/72 episodes with no early commits, clears 30/72 as its
+  battery predicted, and shows no deliberation stall.
 - **The same judge on a second scene (§4.7).** Sonnet 4.6 on a rendered
   aiming task, through the same kind of delay grid: every commit is inside the
   window, but one to five ticks into it, so the cliff sits at `r* = 0.65`
@@ -432,6 +406,45 @@ equation of §4.5 on Haiku's own commit distribution predicts 27.1: the lower
 score is the later commit (five clearing delays on the grid instead of six)
 plus ten unrescuable far-field commits, not a different timing law.
 
+**A third judge, from a second vendor (Fig. `fig_realmodel_gpt.png`).** Both
+judges above are Claude models. We ran the same grid with OpenAI's GPT-6.2 Sol
+at reasoning effort high: same prompt, same frames, same two-consecutive commit
+rule, the only change being the API the image and prompt are sent to
+(`judge_api.py`). Its 108-frame battery (× 3) is the cleanest of the three:
+JUMP on 0/3 at every frame through `x = 8.94` and 3/3 at every frame from
+`x = 9.01`, no JUMP before the window where Sonnet's battery has 3 and Haiku's
+6. From that battery we recorded a forecast before the sweep (`PREDICTIONS.md`,
+2026-12-17): every commit at `x = 9.08`, at most 2 early; 6/6 through `D = 14`
+and 0/6 from `D = 15`; 30 of 72; `r*` between 0.91 and 0.97; and no
+deliberation stall. The sweep (72 episodes, 6,768 judged frames, no retries) is
+that forecast exactly. All **72/72 commits are at `x = 9.08`**, Haiku's modal
+commit, two ticks after Sonnet's; the judge clears **6/6 at each delay through
+`D = 14` (`r = 0.91`) and 0/6 at each delay from `D = 15` (`r = 0.97`)**,
+30/72, with `r* = 0.94`; all 72 episodes obey the landing rule. It made no
+error of either kind: on every one of the 6,768 frames it answered WAIT before
+`x = 9.01` and JUMP from it, so it has none of Sonnet's 9 or Haiku's 11 early
+commits. The commit-offset law therefore holds for a judge from a second
+vendor, with the cliff where its commit puts it, `(x_hi − x_c)/W = 0.91` plus
+the tick grid.
+
+| judge | modal commit | early commits | cleared | `r*` |
+|---|---|---|---|---|
+| Sonnet 4.6 | 8.94 (51/72) | 9 | 41/72 | 1.05 |
+| Haiku 4.5 | 9.08 (57/72) | 11 | 26/72 | 0.96 |
+| GPT-6.2 Sol | 9.08 (72/72) | 0 | 30/72 | 0.94 |
+
+The stall does not carry over. GPT-6.2 Sol's latency is flat across the
+approach: a median 1.10 s on frames before `x = 8.0` and 1.12 s on the frames
+from `x = 8.80` to 9.01 (90th percentile 1.54 s; 1 of 288 calls over 10 s),
+where the Sonnet judge takes 10–32 s. It also spends almost nothing
+deliberating, about 7 output tokens per call in the battery. So on this task
+there is a judge that is neither slow on the hard frames nor wrong on them, and
+the stall of §4.8, with its trade against misjudgment at low effort, is a
+property of how the Sonnet judge reaches its answer, not of the frames or the
+task. We did not run a clock sweep for this judge; with a flat 1.1 s latency
+the arithmetic of §4.8 predicts its real-time boundary from the commit rule
+alone.
+
 ### 4.7 The same judge on a second scene — Fig. `fig_aim_real.png`
 
 Everything above is one scene. To see whether the commit-offset account
@@ -508,6 +521,7 @@ frames predict, 33 against 21.8 on the last tick, in both halves of the sweep
 | Sonnet 4.6, pit, clear (§4.2) | 91 / 91 | 0 / 9 | 42.0 / 41 |
 | Sonnet 4.6, pit, fog 1 (§4.5) | 89 / 90 | 48 / 35 | 44.7 / 41 |
 | Haiku 4.5, pit, clear (§4.6) | 93 / 93 | 0 / 11 | 30.0 / 26 |
+| GPT-6.2 Sol, pit, clear (§4.6) | 93 / 93 | 0 / 0 | 30.0 / 30 |
 | Sonnet 4.6, aiming scene | 47 / 49 | 0 / 0 | 36.7 / 37 |
 | Sonnet 4.6, aiming scene, 2-tile target | 43 / 43 | 0 / 0 | 54.0 / 55 |
 | Sonnet 4.6, aiming scene, 3-tile target | 37 / 37 | 0 / 0 | 62.0 / 64 |
@@ -719,7 +733,8 @@ where the first-passage term and the timing term, which pull in opposite
 directions as the clock changes, both happen to be survivable. Effort does not
 move the judge along the timing axis; it trades the stall for the
 first-passage failure, and in real time neither judge is viable at the native
-clock.
+clock. That trade is this judge's. GPT-6.2 Sol on the same frames (§4.6)
+answers in a flat 1.1 s and is wrong on none of them.
 
 ### 4.9 Perception axis — Fig. `fig_perception_v2.png`
 
@@ -829,12 +844,14 @@ cue: no amount of time helps a judge that answers WAIT on every frame (the
 neutral prompt of §4.9) or gives a constant answer (Qwen). A timing failure
 wants a slower clock: a judge that commits a fraction `δ` of the window past
 its leading edge is viable iff `r < 1 − δ`, plus the same-tick tolerance. We
-measured that law on three judges and two scenes. On the pit the oracle and the
-Sonnet judge commit at the leading edge (`δ ≈ 0.02`) and sit at `r* ≈ 1.05`;
-Haiku commits two ticks later and sits at 0.96 (§4.6). On the aiming scene the
+measured that law on four judges from two vendors, on two scenes. On the pit
+the oracle and the Sonnet judge commit at the leading edge (`δ ≈ 0.02`) and sit
+at `r* ≈ 1.05`; Haiku and GPT-6.2 Sol commit two ticks later and sit at 0.96
+and 0.94 (§4.6). On the aiming scene the
 same Sonnet judge commits a modal 4.9 ticks into an 11.8-tick window
-(`δ = 0.41`) and sits at 0.65; on a target twice as wide it commits 4.7
-ticks into a 23.4-tick window (`δ = 0.20`) and sits at 0.81 (§4.7). The location of a real judge's cliff is set by
+(`δ = 0.41`) and sits at 0.65; on targets two and three times as wide it
+commits 4.7 and 4.5 ticks into 23.4- and 34.9-tick windows (`δ = 0.20`, 0.13)
+and sits at 0.81 and 0.89 (§4.7). The location of a real judge's cliff is set by
 where it commits, not by how good it is, and the shape of its transition by the
 spread of its commit point: the sweep equation of §4.5 turns a point-mass
 commit into a step and a spread into a curve.
@@ -847,8 +864,8 @@ within one episode from its commit distribution, and past the boundary the only
 survivors are misjudgments that the delay happened to carry into the window. A
 benchmark that reports a score cannot tell a good judge from a lucky one; a
 per-episode decomposition into commit position and delay can, because every one
-of the 288 injected-delay episodes in this paper, on either scene, obeys the
-one rule `w_lo ≤ x_c + v·D ≤ x_hi`.
+of the 504 injected-delay episodes in this paper, on either scene and from
+either vendor, obeys the one rule `w_lo ≤ x_c + v·D ≤ x_hi`.
 
 In real time the arithmetic is harsher, and §4.8 measures how. With the judge's
 own latency in the loop the window must hold `k` latencies plus the phase of
@@ -860,10 +877,24 @@ the longest latency on the approach, and that falls on the frames the judge
 finds hardest, which on both scenes are the ones at the window's near edge
 (§4.7). On the pit it is the one just before the window opens: the high-effort
 judge answers in 2.6 s everywhere else and deliberates for 10–32 s there,
-walking into the pit while it thinks. Taking the deliberation away does not
-help, because the same frames are then misjudged instead (54% false JUMP at low
-effort, 58/72 early commits). Effort moves the judge between two failures on
-the same few frames; it does not move it along the timing axis.
+walking into the pit while it thinks. For this judge, taking the deliberation
+away does not help, because the same frames are then misjudged instead (54%
+false JUMP at low effort, 58/72 early commits). Effort moves it between two
+failures on the same few frames; it does not move it along the timing axis. The
+coupling is not forced by the task: GPT-6.2 Sol answers all 6,768 of its frames
+correctly in a flat 1.1 s (§4.6) and has neither failure. What every judge
+keeps is its commit offset.
+
+The three pit judges also make the point about scores from the other side.
+GPT-6.2 Sol is the most accurate of them, with no wrong answer in 6,768 frames,
+and it clears 30/72. Sonnet commits early in nine episodes and clears 41/72,
+because it answers JUMP one to two frames before the cue the prompt names is
+literally present and so leaves the delay two more ticks. Under delay the
+higher score goes to the judge that leads the cue, not to the one that reads it
+exactly, and for a known delay `D` the commits that clear begin `v·D` before
+the window opens, on frames a per-frame labeller would mark as errors. None of
+these judges was told its delay; whether one can lead the cue by a stated amount is
+untested.
 
 That coupling is the paper's practical lesson. In the apparatus the two axes
 are separable, and a pausable or turn-based deployment converts every
@@ -877,9 +908,9 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 
 ## 6. Limitations
 
-- **The real-model sweeps (§4.2, §4.5, §4.6, §4.7) are two models at one pit
-  width and two fog levels, and one of them on one further scene at three
-  target widths.** Both judges use a revised prompt (the latency-battery
+- **The real-model sweeps (§4.2, §4.5, §4.6, §4.7) are three models from two
+  vendors at one pit width, one of them at two fog levels and on one further
+  scene at three target widths.** All three judges use a revised prompt (the latency-battery
   prompt elicits no JUMPs near the window from any hosted model) plus a
   two-consecutive-JUMP commit rule, developed against and validated on the
   same 108 approach frames the sweep draws from — a judge tuned to this
@@ -934,8 +965,10 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 Extending the real-model sweeps to more models, pit and target widths; more
 seeds on the aiming scene, where the commit point already spreads inside the
 window, to trace the graded transition of §4.7 as a psychometric curve; a multi-provider latency
-panel (Gemini/GPT + more open VLMs); a human psychophysics arm; and
-multi-decision tasks, to test whether real judges have a stable enough commit
+panel (Gemini/GPT + more open VLMs); a human psychophysics arm; a judge told
+its own delay, to test whether a VLM can lead the cue by a stated amount
+instead of reacting to it; a real-time clock sweep for a judge whose latency is
+flat (GPT-6.2 Sol); and multi-decision tasks, to test whether real judges have a stable enough commit
 point for `r` to stay predictive beyond single reflexes.
 
 ## Appendix A. Calibration details
@@ -1001,6 +1034,7 @@ Action-repeat is a compute/cost lever, not a latency fix.
 - `../eval/pit/figures/fig_realmodel.png` — §4.2, Sonnet 4.6 swept through the boundary in closed loop (r*=1.05; 32/32 below, 0/26 above; early decisions fail below the boundary and are the only survivors past it; data + driver in `../eval/pit/realmodel/`).
 - `../eval/pit/figures/fig_realmodel_fog.png` — §4.5, the same judge swept through the boundary in clear weather and fog (in-window r* 1.05 vs 1.01; commit-point histograms; 35/72 early commits under fog, 22 rescued).
 - `../eval/pit/figures/fig_firstpassage.png` — §4.3, the final judge's per-frame JUMP rate on all 108 approach frames, and the probability that a per-frame false-JUMP rate fires somewhere over the 90-frame approach under single-JUMP vs. two-consecutive commit rules.
+- `../eval/pit/figures/fig_realmodel_gpt.png` — §4.6, three judges from two vendors: cleared fraction per delay (GPT-6.2 Sol r* 0.94, Haiku 0.96, Sonnet 1.05) and GPT-6.2 Sol's per-call latency by frame (flat at a median 1.1 s, including at the window's near edge).
 - `../eval/pit/figures/fig_realmodel_haiku.png` — §4.6, two judges through the same grid (Sonnet 4.6 vs Haiku 4.5): in-window fits r* 1.05 vs 0.96, commit histograms, far-field early commits.
 - `../eval/pit/figures/fig_aim_real.png` — §4.7, the Sonnet judge on the rendered aiming scene: outcome vs r (all 72 commits in-window, r*=0.65 against 1.05 on the pit, cliff predicted from the modal commit at 0.59) the commit-position histogram (five ticks, mode 4.9 ticks into the 11.76-tick window), and per-call latency by frame (median 3.7 s far from the window, 11.7 s on the five frames around its near edge).
 - `../eval/pit/figures/fig_aim_width.png` — §4.7, the aiming judge at three target widths: hits per delay against r (r* = 0.65, 0.81, 0.89) and commit position against window width (modal commit 4.9, 4.7, 4.5 ticks past the near edge while the window goes from 11.76 to 34.94 ticks).

@@ -29,6 +29,8 @@ DATA_HAIKU = Path(__file__).parent / "haiku_boundary_sweep.jsonl"
 OUT = REPO / "eval" / "pit" / "figures" / "fig_realmodel.png"
 OUT_FOG = REPO / "eval" / "pit" / "figures" / "fig_realmodel_fog.png"
 OUT_HAIKU = REPO / "eval" / "pit" / "figures" / "fig_realmodel_haiku.png"
+DATA_GPT = Path(__file__).parent / "gpt-6.2-sol_boundary_sweep.jsonl"
+OUT_GPT = REPO / "eval" / "pit" / "figures" / "fig_realmodel_gpt.png"
 W_LO, W_HI = 8.921, 9.999
 
 
@@ -109,6 +111,78 @@ def fig_two_sweeps(rows0: list[dict], rows1: list[dict], out_path: Path, *,
     return {names[0]: s0, names[1]: s1}
 
 
+def latency_by_x(rows: list[dict], retry_s: float = 60.0) -> dict[float, list[float]]:
+    """Per-frame call latencies (s) from a sweep whose rows carry call_log
+    ([px, latency_s, action]); calls past the client timeout are retries."""
+    by: dict[float, list[float]] = {}
+    for r in rows:
+        for px, lat, _ in r["call_log"]:
+            if lat <= retry_s:
+                by.setdefault(round(px, 2), []).append(lat)
+    return by
+
+
+def latency_bands(rows: list[dict], bands=((2.5, 7.99), (8.0, 8.79), (8.80, 9.01))) -> dict:
+    """Median, p90, max and share over 10 s of call latency per x band."""
+    by = latency_by_x(rows)
+    out = {}
+    for lo, hi in bands:
+        v = sorted(x for px, vs in by.items() if lo <= px <= hi for x in vs)
+        out[(lo, hi)] = {"n": len(v), "median": float(np.median(v)), "p90": v[int(0.9 * (len(v) - 1))],
+                         "max": v[-1], "over_10s": sum(x > 10 for x in v) / len(v)}
+    return out
+
+
+def fig_second_vendor(sonnet: list[dict], haiku: list[dict], gpt: list[dict], out_path: Path) -> dict:
+    """Three judges on the pit grid, and the third one's latency by frame.
+    Left: cleared fraction per delay against r for each judge's in-window
+    commits, with fits. Right: every GPT-6.2 Sol call's latency against the
+    frame it judged, with the per-frame median: flat across the approach,
+    including the frames at the window's near edge."""
+    r_of = lambda x: ratio(x, source="delay")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.6))
+    summ = {}
+    for rows, color, name, marker in ((sonnet, "C0", "Sonnet 4.6", "o"), (haiku, "C3", "Haiku 4.5", "s"),
+                                      (gpt, "C2", "GPT-6.2 Sol", "D")):
+        s = sweep_summary(rows)
+        summ[name] = s
+        inw = [x for x in rows if x["in_window"] == 1]
+        xs_c = [x["decision_x"] for x in rows]
+        mode = max(set(xs_c), key=xs_c.count)
+        delays = sorted({x["delay"] for x in inw})
+        frac = [np.mean([x["cleared"] for x in inw if x["delay"] == d]) for d in delays]
+        ax1.plot([0.07 * d / (W_HI - W_LO) for d in delays], frac, marker + "-", color=color, ms=5, lw=1.3,
+                 label=f"{name}: r* = {s['r_star']:.2f}, modal commit x = {mode:.2f}, "
+                       f"{len(rows) - len(inw)} early, {s['cleared_total']}/72 cleared")
+    ax1.axvline(1.04, color="gray", ls=":", lw=1.2, label="oracle r* = 1.04")
+    ax1.set_xlabel("r = speed * delay_ticks / W")
+    ax1.set_ylabel("fraction cleared (in-window commits)")
+    ax1.set_title("Three judges, two vendors: outcome vs r")
+    ax1.legend(fontsize=7.5, loc="upper right")
+
+    by = latency_by_x(gpt)
+    rng = np.random.default_rng(5)
+    xs = [px + rng.uniform(-0.02, 0.02) for px, v in by.items() for _ in v]
+    ys = [x for v in by.values() for x in v]
+    ax2.axvspan(W_LO, W_HI, color="#1b9e77", alpha=0.15, lw=0, label="action window")
+    ax2.scatter(xs, ys, s=4, alpha=0.2, color="C2", label=f"one call (n = {len(ys)})")
+    pxs = sorted(by)
+    ax2.plot(pxs, [float(np.median(by[p])) for p in pxs], color="black", lw=1.5, label="median per frame")
+    ax2.set_yscale("log")
+    ax2.set_xlabel("frame judged: x (tiles)")
+    ax2.set_ylabel("call latency (s, log scale)")
+    ax2.set_title("GPT-6.2 Sol: no slowdown at the window's edge")
+    ax2.legend(fontsize=8, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+    bands = latency_bands(gpt)
+    print(f"[fig_realmodel_gpt] {summ['GPT-6.2 Sol']} latency bands: "
+          + "; ".join(f"{lo}-{hi}: median {b['median']:.2f}s p90 {b['p90']:.2f}s max {b['max']:.1f}s "
+                      f">10s {b['over_10s']:.1%} (n={b['n']})" for (lo, hi), b in bands.items()) + f" -> {out_path}")
+    return summ
+
+
 def main() -> None:
     rows = _load(DATA)
     # These rows carry both the injected delay and Sonnet's measured API
@@ -158,6 +232,10 @@ def main() -> None:
                        title="Two judges, clear weather", tag="fig_realmodel_haiku", hist_lo=4.9, hist_hi=9.3)
     else:
         print(f"[fig_realmodel_haiku] skipped -- no {DATA_HAIKU.name} (run boundary_sweep.py --model claude-haiku-4-5-20251001)")
+    if DATA_GPT.exists() and DATA_HAIKU.exists():
+        fig_second_vendor(rows, _load(DATA_HAIKU), _load(DATA_GPT), OUT_GPT)
+    else:
+        print(f"[fig_realmodel_gpt] skipped -- no {DATA_GPT.name} (run boundary_sweep.py --model gpt-6.2-sol)")
 
 
 if __name__ == "__main__":
