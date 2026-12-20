@@ -25,6 +25,8 @@ if command -v tectonic >/dev/null 2>&1; then
   echo "self-contained build OK"
 fi
 
-tar czf judge-vs-react-arxiv.tar.gz -C arxiv judge-vs-react.tex figures
+# COPYFILE_DISABLE keeps macOS tar from adding a ._name AppleDouble entry next
+# to every file that carries extended attributes (13 of them, in two bundles).
+COPYFILE_DISABLE=1 tar czf judge-vs-react-arxiv.tar.gz -C arxiv judge-vs-react.tex figures
 echo "wrote judge-vs-react-arxiv.tar.gz:"
 tar tzf judge-vs-react-arxiv.tar.gz
