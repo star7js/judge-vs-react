@@ -35,11 +35,21 @@ def key_env(model: str) -> str:
     return "OPENAI_API_KEY" if provider_of(model) == "openai" else "ANTHROPIC_API_KEY"
 
 
+# The two Claude judges with committed sweeps keep the one-word tags their
+# files were committed under. Every other id is used whole, so a later Sonnet
+# cannot overwrite sonnet_boundary_sweep.jsonl.
+_HISTORICAL_TAGS = {"claude-sonnet-4-6": "sonnet", "claude-haiku-4-5": "haiku"}
+
+
 def model_tag(model: str) -> str:
-    """Short tag for output file names. Claude ids keep their historical
-    one-word tag (claude-sonnet-4-6 -> sonnet); other vendors' ids are used
-    whole (gpt-6.2-sol), since their second field is a version, not a name."""
-    return model.split("-")[1] if provider_of(model) == "anthropic" else model
+    """Short tag for output file names: claude-sonnet-4-6 -> sonnet,
+    claude-haiku-4-5-20251001 -> haiku (the committed names); any other id
+    without its vendor prefix (claude-sonnet-5-5 -> sonnet-5-5, gpt-6.2-sol
+    stays whole)."""
+    for prefix, tag in _HISTORICAL_TAGS.items():
+        if model == prefix or model.startswith(prefix + "-2"):
+            return tag
+    return model[len("claude-"):] if model.startswith("claude-") else model
 
 
 def thinking_kwargs(model: str, effort: str = "high") -> dict:
@@ -77,10 +87,18 @@ def openai_request(model: str, effort: str, png_b64: str, prompt: str) -> dict:
     }
 
 
-def anthropic_request(model: str, effort: str, png_b64: str, prompt: str) -> dict:
+def anthropic_request(model: str, effort: str, png_b64: str, prompt: str,
+                      thinking_display: str | None = None) -> dict:
+    """`thinking_display` ("summarized" or "omitted") sets whether the response
+    carries the thinking text. Left None, the model's default applies:
+    summarized through the 4.6 models, omitted after. It changes what is
+    returned, not what is billed."""
+    kw = thinking_kwargs(model, effort)
+    if thinking_display:
+        kw["thinking"] = {**kw["thinking"], "display": thinking_display}
     return {
         "model": model,
-        **thinking_kwargs(model, effort),
+        **kw,
         "messages": [{
             "role": "user",
             "content": [
@@ -91,16 +109,46 @@ def anthropic_request(model: str, effort: str, png_b64: str, prompt: str) -> dic
     }
 
 
-def ask(client, model: str, effort: str, png_b64: str, prompt: str) -> tuple[str, dict]:
-    """One call, no retries. Returns (answer text, {"input_tokens",
-    "output_tokens"}). Raises whatever the SDK raises."""
+def _field(obj, name):
+    """obj.name or obj[name], whichever the SDK object supports; else None."""
+    if obj is None:
+        return None
+    if isinstance(obj, dict):
+        return obj.get(name)
+    return getattr(obj, name, None)
+
+
+def ask_detailed(client, model: str, effort: str, png_b64: str, prompt: str,
+                 thinking_display: str | None = None) -> dict:
+    """One call, no retries. Returns {"text", "usage": {"input_tokens",
+    "output_tokens"}, "thinking_tokens", "thinking", "stop"}.
+
+    `thinking_tokens` is how many of the output tokens were reasoning, as the
+    vendor reports it (Anthropic: usage.output_tokens_details.thinking_tokens;
+    OpenAI: usage.output_tokens_details.reasoning_tokens), or None where the
+    response does not say. `thinking` is the thinking text the response
+    carried, "" if none. `stop` is the stop reason / status, which is how a
+    truncated answer is told from a real one."""
     if provider_of(model) == "openai":
         r = client.responses.create(**openai_request(model, effort, png_b64, prompt))
         text = r.output_text or ""
+        thinking, stop, tokens_key = "", _field(r, "status"), "reasoning_tokens"
     else:
-        r = client.messages.create(**anthropic_request(model, effort, png_b64, prompt))
+        r = client.messages.create(**anthropic_request(model, effort, png_b64, prompt, thinking_display))
         text = "".join(b.text for b in r.content if b.type == "text")
-    u = getattr(r, "usage", None)
-    usage = {"input_tokens": getattr(u, "input_tokens", 0) or 0,
-             "output_tokens": getattr(u, "output_tokens", 0) or 0}
-    return text, usage
+        thinking = "\n".join(t for b in r.content if b.type == "thinking"
+                             for t in [_field(b, "thinking")] if t)
+        stop, tokens_key = _field(r, "stop_reason"), "thinking_tokens"
+    u = _field(r, "usage")
+    usage = {"input_tokens": _field(u, "input_tokens") or 0,
+             "output_tokens": _field(u, "output_tokens") or 0}
+    return {"text": text, "usage": usage,
+            "thinking_tokens": _field(_field(u, "output_tokens_details"), tokens_key),
+            "thinking": thinking, "stop": stop}
+
+
+def ask(client, model: str, effort: str, png_b64: str, prompt: str) -> tuple[str, dict]:
+    """One call, no retries. Returns (answer text, {"input_tokens",
+    "output_tokens"}). Raises whatever the SDK raises."""
+    d = ask_detailed(client, model, effort, png_b64, prompt)
+    return d["text"], d["usage"]

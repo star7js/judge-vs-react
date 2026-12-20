@@ -213,3 +213,40 @@ the Sonnet judge deliberates or, at low effort, misjudges. The stall, and
 the trade between stalling and misjudging, are therefore results about the
 Sonnet judge and not about the task. Pinned in
 `eval/pit/tests/test_paper_numbers.py::test_gpt_boundary_sweep`.
+
+## Vendor or generation: the stall across eight judges (recorded 2026-12-20, before `run_generations.sh`)
+
+The paper has the stall in one judge (Sonnet 4.6, February 2026) and its
+absence in another (GPT-6.2 Sol, November 2026). Those two differ in vendor
+and in generation, so the comparison cannot say which one matters.
+`run_generations.sh` runs the pit frame battery (108 frames, 3 calls each, 10
+on the nine frames from `x` 8.59 to 9.15) on three Sonnets (4.6, 5, 5.5), two
+Haikus (4.5, 5.5) and three GPTs (5.2, 5.6 Sol, 6.2 Sol), recording seconds
+and reasoning tokens per call.
+
+The measure, fixed here before any of it is run: **R** = median seconds per
+call on `x` 8.80 to 9.01 divided by the median on `x` below 8.0, the two
+bands the paper already compares. A judge stalls if R is at least 2.
+
+What I expect, with how sure I am:
+
+| judge | R | confidence |
+|---|---|---|
+| Sonnet 4.6 | at least 2 | high: it is the sweep's result again |
+| GPT-6.2 Sol | under 1.5 | high: likewise |
+| Sonnet 5, Sonnet 5.5 | at least 1.5, and below Sonnet 4.6's | low |
+| Haiku 5.5 | at least 1.5 | low |
+| Haiku 4.5 | under 2 | low: it thinks to a fixed budget, not adaptively |
+| GPT-5.2, GPT-5.6 Sol | under 1.5 | low to moderate |
+
+That is a guess that the stall follows how the Claude models spend
+adaptive thinking, and so follows the vendor more than the generation. It
+would be wrong if Sonnet 5.5 came in under 1.5 (the newer Claude does not
+stall: generation) or if GPT-5.2 came in at 2 or more (the older GPT does:
+generation again, on the other side).
+
+One more, about mechanism, moderate confidence: wherever R is at least 2,
+the median reasoning tokens per call in the edge band are at least twice the
+far band's. Latency is tokens generated times seconds per token; this says
+the slow edge is more reasoning and not a slower server. It would be wrong
+if a judge stalled with the same token count in both bands.
