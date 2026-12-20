@@ -441,7 +441,11 @@ deliberating, about 7 output tokens per call in the battery. So on this task
 there is a judge that is neither slow on the hard frames nor wrong on them, and
 the stall of §4.8, with its trade against misjudgment at low effort, is a
 property of how the Sonnet judge reaches its answer, not of the frames or the
-task. We did not run a clock sweep for this judge; with a flat 1.1 s latency
+task. That is as far as the comparison goes. GPT-6.2 Sol is about a generation
+newer than either Claude judge as well as from a different vendor, so its not
+stalling shows that a judge without the stall exists; it does not say whether
+the vendor or the generation is why. We did not run a clock sweep for this
+judge; with a flat 1.1 s latency
 the arithmetic of §4.8 predicts its real-time boundary from the commit rule
 alone.
 
@@ -910,7 +914,11 @@ it usually answers but how long it deliberates when the frame is ambiguous.
 
 - **The real-model sweeps (§4.2, §4.5, §4.6, §4.7) are three models from two
   vendors at one pit width, one of them at two fog levels and on one further
-  scene at three target widths.** All three judges use a revised prompt (the latency-battery
+  scene at three target widths.** The three are not matched: GPT-6.2 Sol was
+  released nine months after Sonnet 4.6 and thirteen after Haiku 4.5, so
+  differences between it and the Claude judges (its error-free judgments, its
+  flat latency) confound vendor with model generation and tier, and §4.6 is a
+  second judge, not a controlled comparison of vendors. All three judges use a revised prompt (the latency-battery
   prompt elicits no JUMPs near the window from any hosted model) plus a
   two-consecutive-JUMP commit rule, developed against and validated on the
   same 108 approach frames the sweep draws from — a judge tuned to this
