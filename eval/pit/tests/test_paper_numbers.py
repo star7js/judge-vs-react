@@ -978,6 +978,36 @@ def test_judge_api_tags_and_reasoning_tokens():
     assert j.ask_detailed(_Old(), "gpt-5.2", "high", "QUJD", "p")["thinking_tokens"] is None
 
 
+def test_judge_api_chat_routes():
+    # Gemini and local models go through Chat Completions on another server.
+    j = _realmodel_module("judge_api")
+    assert j.provider_of("gemini-3.6-flash") == "gemini" and j.key_env("gemini-3.6-flash") == "GEMINI_API_KEY"
+    assert j.provider_of("ollama/qwen3-vl:8b") == "ollama" and j.key_env("ollama/qwen3-vl:8b") == ""
+    assert j.model_tag("ollama/qwen3-vl:8b") == "ollama_qwen3-vl_8b"
+    q = j.chat_request("ollama/qwen3-vl:8b", "default", "QUJD", "prompt")
+    assert q == {"model": "qwen3-vl:8b", "messages": [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}},
+        {"type": "text", "text": "prompt"}]}]}
+    assert j.chat_request("gemini-3.6-flash", "high", "QUJD", "p")["reasoning_effort"] == "high"
+
+    blk = lambda **kw: type("B", (), kw)()
+
+    class _Chat:
+        def __init__(self): self.chat = self; self.completions = self
+        def create(self, **kw):
+            self.seen = kw
+            return blk(choices=[blk(message=blk(content="tiles\nWAIT", reasoning="floor ahead"),
+                                    finish_reason="stop")],
+                       usage=blk(prompt_tokens=300, completion_tokens=20,
+                                 completion_tokens_details=blk(reasoning_tokens=14)))
+
+    c = _Chat()
+    d = j.ask_detailed(c, "gemini-3.6-flash", "high", "QUJD", "p")
+    assert d == {"text": "tiles\nWAIT", "usage": {"input_tokens": 300, "output_tokens": 20},
+                 "thinking_tokens": 14, "thinking": "floor ahead", "stop": "stop"}
+    assert c.seen["model"] == "gemini-3.6-flash"
+
+
 def test_generation_battery_bands():
     # The extra samples go to the nine frames around the window's near edge,
     # and the summary compares the two bands the paper uses.

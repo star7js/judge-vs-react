@@ -114,7 +114,7 @@ def main() -> None:
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
 
-    if not os.environ.get(judge_api.key_env(a.model)):
+    if judge_api.key_env(a.model) and not os.environ.get(judge_api.key_env(a.model)):
         sys.exit(f"{judge_api.key_env(a.model)} is not set (needed for {a.model})")
     tag = "" if a.model == MODEL else "_" + judge_api.model_tag(a.model)   # e.g. _haiku, _gpt-6.2-sol
     eff = "" if a.effort == "high" else f"_{a.effort}"
@@ -174,7 +174,7 @@ def main() -> None:
                   if "JUMP" not in t.upper() and "WAIT" not in t.upper()})
     if odd:
         print(f"answers with neither JUMP nor WAIT ({len(odd)} distinct), e.g.: {odd[:3]}")
-    cut = sum(s in ("max_tokens", "incomplete") for p in per for s in p["stop"])
+    cut = sum(s in ("max_tokens", "incomplete", "length") for p in per for s in p["stop"])
     if cut:
         print(f"WARNING: {cut} of {len(jobs)} answers were cut off at the token limit and count as WAIT")
 
