@@ -15,9 +15,11 @@
 # with NAME pulled, and is asked one call at a time so its seconds are not
 # queueing time. A judge whose key is missing, or that the API refuses, is
 # reported and skipped, and the rest still run. A judge that already has a
-# file in generations/ is not run again (delete the file to redo it).
+# file in the output directory is not run again (delete the file to redo it).
+# KEEN_GEN_DIR sets the output directory (default eval/pit/realmodel/generations),
+# for a second, independent run of the same batteries.
 cd "$(dirname "$0")/../../.." || exit 1
-OUT=eval/pit/realmodel/generations
+OUT="${KEEN_GEN_DIR:-eval/pit/realmodel/generations}"
 mkdir -p "$OUT"
 if [ $# -gt 0 ]; then
   MODELS=("$@")
@@ -50,4 +52,4 @@ for m in "${MODELS[@]}"; do
   esac || echo "== $m FAILED (message above); continuing with the next judge"
 done
 echo
-uv run python3 eval/pit/realmodel/generations.py
+uv run python3 eval/pit/realmodel/generations.py "$OUT"
