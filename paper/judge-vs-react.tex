@@ -47,8 +47,10 @@ directions: one judge clears 41/72 in clear weather and in fog for opposite
 reasons, and a judge with no error in 6{,}768 frames scores below one that
 anticipates the cue (30 against 41). With the judge's own latency as the
 delay, Sonnet stalls for 10--32\,s on the ambiguous frames at the window's
-edge, and lower effort trades the stall for misjudgment; GPT-6.2~Sol
-answers in a flat 1.1\,s, so the stall belongs to the judge, not the task.
+edge, and lower effort trades the stall for misjudgment. Of ten judges
+from two vendors only it and, faintly, its successor stall; the seven
+newest typically answer in under 2\,s, flip on the same frame, and are
+forecast at 30--31/72.
 No model reads the depth cue unprompted and every hosted model does once
 the prompt names it; every measured latency exceeds the 257\,ms window
 ($r \approx 4$--$47$), yet the same decisions succeed paused. Real-time
@@ -143,7 +145,7 @@ it:
 
 \section{Related work}
 
-Five works are closest; we differentiate from each.
+Five works on VLM agents are closest; we differentiate from each.
 
 \begin{itemize}
   \item \textbf{OmniGameArena} (Lin et al., 2026, arXiv:2606.09826) --- has
@@ -173,8 +175,58 @@ Five works are closest; we differentiate from each.
     it.
 \end{itemize}
 
+A second body of work studies the same delay in \emph{trained} control
+policies for robots and cars, not in general-purpose hosted models. Two of
+these appeared while this work was in progress.
+
+\begin{itemize}
+  \item \textbf{VLALagBench} (Wen et al., 2026, arXiv:2611.03103) ---
+    concurrent, and the closest in aim. Vision-language-action manipulation
+    policies ($\pi_{0.5}$, GR00T, MolmoAct2) on LIBERO with latency injected
+    as a fixed number of control steps; it relates success to observation
+    staleness and idle time and fits an empirical model that predicts
+    success at untested latencies to within 6--8\% RMS. Our landing rule
+    serves the same purpose with nothing fitted: given the commit point, it
+    decides every episode, and the commit point comes from an offline
+    battery recorded before the sweep. VLALagBench holds latency fixed per
+    condition; our judge's latency depends on the frame and peaks before
+    the decision changes (\S\ref{sec:clock}, \S\ref{sec:haiku}), which a
+    fixed-step injection does not represent.
+  \item \textbf{Reflex / ReflexBench} (Chen, Zhang \& Li, 2026,
+    arXiv:2608.14379) --- concurrent. Six reaction-critical manipulation
+    tasks in a simulator whose stepping is decoupled from control, so that a
+    policy's measured inference time can be injected as delay, synchronously
+    or asynchronously. That is the device of our delay sweep and clock sweep.
+    Their use of it is to build a faster, predictive policy; ours is to
+    locate the boundary and decompose what fails at it.
+  \item \textbf{Asynchronous inference for VLA policies} (compared in
+    Agouzoul, 2026, arXiv:2605.08168) --- methods that make a policy act well
+    on stale observations, by inpainting at inference time, by training with
+    simulated delay, or by conditioning on the predicted future state. They
+    show a policy can be \emph{trained} to act ahead of what it sees. Our
+    judges were neither trained nor told to. The ones that read the cue
+    exactly commit when it becomes true, $vD$ too late, and the one that
+    commits earlier does so by misreading it (\S\ref{sec:haiku}).
+  \item \textbf{Fast--slow driving stacks}: DriveVLM-Dual (Tian et al.,
+    2024, arXiv:2402.12289), FASIONAD (Qian et al., 2025, arXiv:2503.08162),
+    ``Think at 5\,Hz, Act at 20\,Hz'' (Li et al., 2026, arXiv:2607.15621)
+    --- a VLM runs at a low rate beside a fast planner, in the last case with
+    the fast expert trained on randomized staleness. These designs take as
+    their premise what we measure, that the VLM cannot sit in the reflex
+    loop; $r$ says by how much (4--47 for the models measured here). FASIONAD
+    invokes the slow system when uncertainty is high, which is where our
+    Sonnet~4.6 judge is slowest.
+  \item \textbf{DualCoT-VLA} (Zhong et al., 2026, arXiv:2603.22280) ---
+    reports autoregressive chain-of-thought raising a VLA's forward pass from
+    54\,ms to 3.2\,s. Our stall is the same cost in a hosted model,
+    22\,ms per reasoning token (\S\ref{sec:haiku}); what we add is that the
+    amount of reasoning depends on the frame.
+\end{itemize}
+
 We explicitly do \textbf{not} claim to be first to study the latency--quality
-tradeoff (Win Fast) nor first to isolate timing from competence in the aggregate
+tradeoff (Win Fast), nor first to predict task success from latency
+(VLALagBench), nor first to inject a measured latency into simulation
+(Reflex), nor first to isolate timing from competence in the aggregate
 (Real-Time Deadlines, arXiv:2601.13206; OmniGameArena). Our claim is the
 single-decision dissociation on a real model, the compensating-axes observation
 past the boundary, and the quality-controlled $r$ coordinate that makes the
@@ -1244,6 +1296,19 @@ exactly and are forecast at 30, below Sonnet~4.6 and GPT-5.2. None of
 these judges was told its delay; whether one can lead the
 cue by a stated amount is untested.
 
+There is a plain reason to expect exact judges to be late ones. A
+sentence's next word is equally right whenever it arrives; an action is
+right only if it lands in time. These models were trained on the first kind
+of problem. What each returns is the correct description of the frame it
+was shown, and on a static benchmark that is all correctness means. In
+closed loop the world has moved $vD$ by the time the answer acts, so the
+right answer to ``what is true in this frame'' is the wrong answer to
+``what should be done now'', and the better a judge is at the first
+question, the more exactly it is late. We offer this as a reading of the
+results, not as one of them: we did not vary training, and the test it
+points to, a judge told its delay and asked the second question, is the
+one we have not run.
+
 That coupling is the paper's practical lesson. In the apparatus the two
 axes are separable, and a pausable or turn-based deployment converts every
 slow-but-accurate model we measured from failing to viable with no change
@@ -1447,7 +1512,7 @@ injected delay. Action-repeat is a compute/cost lever, not a latency fix.
   \label{fig:repeat}
 \end{figure}
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
   \bibitem{omnigamearena} M. Lin et al. \emph{OmniGameArena: A Unified UE5
     Benchmark for VLM Game Agents with Improvement Dynamics}.
     arXiv:2606.09826, 2026.
@@ -1466,6 +1531,26 @@ injected delay. Action-repeat is a compute/cost lever, not a latency fix.
   \bibitem{realtimedeadlines} N. K. R. Sehgal, S. C. Guntuku, L. Ungar.
     \emph{Real-Time Deadlines Reveal Temporal Awareness Failures in LLM
     Strategic Dialogues}. arXiv:2601.13206, 2026.
+  \bibitem{vlalagbench} Q. Wen et al. \emph{VLALagBench: Understanding When
+    and Why VLA Inference Latency Matters}. arXiv:2611.03103, 2026.
+  \bibitem{reflex} Y. Chen, W. Zhang, X. Li. \emph{Reflex: Enabling Fast and
+    Predictive Vision-Language-Action Models for Reaction-Critical
+    Manipulation}. arXiv:2608.14379, 2026.
+  \bibitem{asyncvla} A. Agouzoul. \emph{Understanding Asynchronous Inference
+    Methods for Vision-Language-Action Models}. arXiv:2605.08168, 2026.
+  \bibitem{drivevlm} X. Tian et al. \emph{DriveVLM: The Convergence of
+    Autonomous Driving and Large Vision-Language Models}. arXiv:2402.12289,
+    2024.
+  \bibitem{fasionad} K. Qian et al. \emph{FASIONAD++: Integrating High-Level
+    Instruction and Information Bottleneck in FASt-Slow fusION Systems for
+    Enhanced Safety in Autonomous Driving with Adaptive Feedback}.
+    arXiv:2503.08162, 2025.
+  \bibitem{think5hz} Y. Li et al. \emph{Think at 5 Hz, Act at 20 Hz:
+    Asynchronous Fast-Slow Vision-Language-Action Inference for Closed-Loop
+    Driving}. arXiv:2607.15621, 2026.
+  \bibitem{dualcot} Z. Zhong et al. \emph{DualCoT-VLA: Visual-Linguistic
+    Chain of Thought via Parallel Reasoning for Vision-Language-Action
+    Models}. arXiv:2603.22280, 2026.
 \end{thebibliography}
 
 \end{document}

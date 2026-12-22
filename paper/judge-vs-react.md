@@ -25,8 +25,10 @@ directions: one judge clears 41/72 in clear weather and in fog for opposite
 reasons, and a judge with no error in 6,768 frames scores below one that
 anticipates the cue (30 against 41). With the judge's own latency as the
 delay, Sonnet stalls for 10–32 s on the ambiguous frames at the window's
-edge, and lower effort trades the stall for misjudgment; GPT-6.2 Sol
-answers in a flat 1.1 s, so the stall belongs to the judge, not the task.
+edge, and lower effort trades the stall for misjudgment. Of ten judges
+from two vendors only it and, faintly, its successor stall; the seven
+newest typically answer in under 2 s, flip on the same frame, and are
+forecast at 30–31/72.
 No model reads the depth cue unprompted and every hosted model does once
 the prompt names it; every measured latency exceeds the 257 ms window
 (`r ≈ 4–47`), yet the same decisions succeed paused. Real-time
@@ -108,7 +110,7 @@ the boundary are *delay-rescued misjudgments*. Around it:
 
 ## 2. Related work
 
-Five works are closest; we differentiate from each (full prior-art check:
+Five works on VLM agents are closest; we differentiate from each (full prior-art check:
 `docs/prior-art-fulltext.md`):
 
 - **OmniGameArena** (Lin et al., 2026, arXiv:2606.09826) — has paused (PDQ) vs.
@@ -134,8 +136,54 @@ Five works are closest; we differentiate from each (full prior-art check:
   `r` for *pausable VLM agents*, show a real VLM crossing it, and show
   turn-based deployment stepping back over it.
 
-We explicitly do **not** claim to be first to study the latency–quality tradeoff
-(Win Fast) nor first to isolate timing from competence in the aggregate
+A second body of work studies the same delay in *trained* control policies for
+robots and cars, not in general-purpose hosted models. Two of these appeared
+while this work was in progress.
+
+- **VLALagBench** (Wen et al., 2026, arXiv:2611.03103) — concurrent, and the
+  closest in aim. Vision-language-action manipulation policies (π0.5, GR00T,
+  MolmoAct2) on LIBERO with latency injected as a fixed number of control
+  steps; it relates success to observation staleness and idle time and fits an
+  empirical model that predicts success at untested latencies to within 6–8%
+  RMS. Our landing rule serves the same purpose with nothing fitted: given the
+  commit point, it decides every episode, and the commit point comes from an
+  offline battery recorded before the sweep. VLALagBench holds latency fixed
+  per condition; our judge's latency depends on the frame and peaks before the
+  decision changes (§4.8, §4.6), which a fixed-step injection does not
+  represent.
+- **Reflex / ReflexBench** (Chen, Zhang & Li, 2026, arXiv:2608.14379) —
+  concurrent. Six reaction-critical manipulation tasks in a simulator whose
+  stepping is decoupled from control, so that a policy's measured inference
+  time can be injected as delay, synchronously or asynchronously. That is the
+  device of our delay sweep and clock sweep. Their use of it is to build a
+  faster, predictive policy; ours is to locate the boundary and decompose what
+  fails at it.
+- **Asynchronous inference for VLA policies** (compared in Agouzoul, 2026,
+  arXiv:2605.08168) — methods that make a policy act well on stale
+  observations, by inpainting at inference time, by training with simulated
+  delay, or by conditioning on the predicted future state. They show a policy
+  can be *trained* to act ahead of what it sees. Our judges were neither
+  trained nor told to. The ones that read the cue exactly commit when it
+  becomes true, `vD` too late, and the one that commits earlier does so by
+  misreading it (§4.6).
+- **Fast–slow driving stacks**: DriveVLM-Dual (Tian et al., 2024,
+  arXiv:2402.12289), FASIONAD (Qian et al., 2025, arXiv:2503.08162), "Think at
+  5 Hz, Act at 20 Hz" (Li et al., 2026, arXiv:2607.15621) — a VLM runs at a low
+  rate beside a fast planner, in the last case with the fast expert trained on
+  randomized staleness. These designs take as their premise what we measure,
+  that the VLM cannot sit in the reflex loop; `r` says by how much (4–47 for the
+  models measured here). FASIONAD invokes the slow system when uncertainty is
+  high, which is where our Sonnet 4.6 judge is slowest.
+- **DualCoT-VLA** (Zhong et al., 2026, arXiv:2603.22280) — reports
+  autoregressive chain-of-thought raising a VLA's forward pass from 54 ms to
+  3.2 s. Our stall is the same cost in a hosted model, 22 ms per reasoning
+  token (§4.6); what we add is that the amount of reasoning depends on the
+  frame.
+
+We explicitly do **not** claim to be first to study the latency–quality
+tradeoff (Win Fast), nor first to predict task success from latency
+(VLALagBench), nor first to inject a measured latency into simulation
+(Reflex), nor first to isolate timing from competence in the aggregate
 (Real-Time Deadlines, arXiv:2601.13206; OmniGameArena). Our claim is the
 single-decision dissociation on a real model, the compensating-axes observation
 past the boundary, and the quality-controlled `r` coordinate that makes the
@@ -978,6 +1026,18 @@ newest all read the cue exactly and are forecast at 30, below Sonnet 4.6 and
 GPT-5.2. None of
 these judges was told its delay; whether one can lead the cue by a stated amount is
 untested.
+
+There is a plain reason to expect exact judges to be late ones. A sentence's
+next word is equally right whenever it arrives; an action is right only if it
+lands in time. These models were trained on the first kind of problem. What
+each returns is the correct description of the frame it was shown, and on a
+static benchmark that is all correctness means. In closed loop the world has
+moved `vD` by the time the answer acts, so the right answer to "what is true
+in this frame" is the wrong answer to "what should be done now", and the
+better a judge is at the first question, the more exactly it is late. We offer
+this as a reading of the results, not as one of them: we did not vary
+training, and the test it points to, a judge told its delay and asked the
+second question, is the one we have not run.
 
 That coupling is the paper's practical lesson. In the apparatus the two axes
 are separable, and a pausable or turn-based deployment converts every
