@@ -137,7 +137,7 @@ Five works on VLM agents are closest; we differentiate from each (full prior-art
   turn-based deployment stepping back over it.
 
 A second body of work studies the same delay in *trained* control policies for
-robots and cars, not in general-purpose hosted models. Two of these appeared
+robots and cars, not in general-purpose hosted models. Three of these appeared
 while this work was in progress.
 
 - **VLALagBench** (Wen et al., 2026, arXiv:2611.03103) — concurrent, and the
@@ -158,6 +158,22 @@ while this work was in progress.
   device of our delay sweep and clock sweep. Their use of it is to build a
   faster, predictive policy; ours is to locate the boundary and decompose what
   fails at it.
+- **LAGEN** (Chafekar et al., 2026, arXiv:2612.08038) — concurrent. Runs VLA
+  policies with the world paused and in real time on the same hardware (a
+  median 6.6% of zero-latency return survives), profiles the delays that
+  occur, replays fresh delay sequences in simulation, and trains policies
+  under the target profile. That is the paused-against-real-time contrast of
+  our §4.8, for trained policies and across twelve environments. Its two
+  experiments with hosted models stop where ours start. Four hosted agents act
+  under *assigned* delays, not their own inference times, with no zero-delay
+  baseline, and the authors note that the low returns cannot be attributed to
+  latency apart from competence; one timed decision on a delay grid is what
+  lets us make that attribution per episode. And a hosted reviewer told a
+  known 100 ms delay was run with simulated time paused during its calls, so
+  that experiment does not ask whether the reviewer answers in time; our clock
+  sweep puts the judge's own latency in the loop. Their latency model belongs
+  to the hardware, with slow requests clustering in time and not predicted by
+  the request; our stall is predicted by the frame.
 - **Asynchronous inference for VLA policies** (compared in Agouzoul, 2026,
   arXiv:2605.08168) — methods that make a policy act well on stale
   observations, by inpainting at inference time, by training with simulated
@@ -183,7 +199,8 @@ while this work was in progress.
 We explicitly do **not** claim to be first to study the latency–quality
 tradeoff (Win Fast), nor first to predict task success from latency
 (VLALagBench), nor first to inject a measured latency into simulation
-(Reflex), nor first to isolate timing from competence in the aggregate
+(Reflex), nor first to set paused against real-time evaluation of the same
+agent (LAGEN), nor first to isolate timing from competence in the aggregate
 (Real-Time Deadlines, arXiv:2601.13206; OmniGameArena). Our claim is the
 single-decision dissociation on a real model, the compensating-axes observation
 past the boundary, and the quality-controlled `r` coordinate that makes the
@@ -1025,7 +1042,10 @@ eight batteries of §4.6 suggest this is where the judges are heading: the five
 newest all read the cue exactly and are forecast at 30, below Sonnet 4.6 and
 GPT-5.2. None of
 these judges was told its delay; whether one can lead the cue by a stated amount is
-untested.
+untested here. The one data point we know of is LAGEN's hosted reviewer, which
+was told a 100 ms delay and, by its authors' account, did not gain control
+from the description alone; that run is reported as qualitative, with the
+world paused while the reviewer answered.
 
 There is a plain reason to expect exact judges to be late ones. A sentence's
 next word is equally right whenever it arrives; an action is right only if it

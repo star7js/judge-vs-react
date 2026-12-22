@@ -405,6 +405,35 @@ other five on every frame, and the same forecast of 30. Fable was the fastest
 of all ten, at 0.8 seconds a frame, and thought about it not at all. There is
 nothing left in the picture for a smarter model to notice.
 
+Here is what I think is going on, offered as a reading and not a result. A
+sentence's next word is equally right whenever it arrives. An action is right
+only if it lands in time. These models were trained on the first kind of
+problem. Each one tells you, correctly, what is in the frame it was shown,
+and on any normal test that is all "correct" means. But by the time the
+answer acts, the world has moved on. The right answer to "what is true in
+this picture" is the wrong answer to "what should I do now", and the better a
+model gets at the first question, the more exactly it is late.
+
+## Who else is looking at this
+
+While I was finishing this, robotics groups published three benchmarks on the
+same wall, for robot policies trained to act rather than general models asked
+to judge: [VLALagBench](https://arxiv.org/abs/2611.03103),
+[Reflex](https://arxiv.org/abs/2608.14379) and
+[LAGEN](https://arxiv.org/abs/2612.08038). LAGEN runs the same policies with
+the world paused and with the clock running, and finds they keep a median
+6.6% of their score. VLALagBench fits a model that predicts success from
+latency. They are bigger and broader than this.
+
+What this adds is small and sharp. There is one decision, so every failure
+has a name: saw it wrong, or saw it right and landed late. The latency is the
+model's own, in the loop, and it turns out to depend on the picture: one
+model slows down exactly where the picture is hardest to read. And the cliff
+was called from still frames before each flight. LAGEN did try telling a
+hosted model its delay, with the world paused while it answered, and reports
+that describing the delay was not enough. Whether a model can be told to jump
+early, with the clock running, is the experiment I would run next.
+
 ## Why it matters
 
 "VLMs are too slow to play games" is half true, and the missing half is the
