@@ -39,9 +39,10 @@ sys.path.insert(0, str(HERE))
 import judge_api  # noqa: E402
 from sweep_agent import VISION_PROMPT  # noqa: E402  (the S5 judge's prompt)
 
-W_LO, W_HI = 8.921, 9.999
+sys.path.insert(0, str(REPO))
+from eval.pit.realmodel.windows import W_LO, W_HI, V, PIT_X
 PIT_NEAR = 10.0
-X0, STEP, N_FRAMES = 2.57, 0.07, 108
+X0, STEP, N_FRAMES = PIT_X(0), V, 108
 MODEL = "claude-sonnet-4-6"
 EDGE_LO, EDGE_HI = 8.59, 9.15   # frames that get --edge-samples (9 of the 108)
 

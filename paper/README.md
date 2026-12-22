@@ -1,6 +1,6 @@
 # Paper: *Judge vs. React*
 
-Dissociating perception from timing in VLM reflex control.
+Predicting Delayed Actions from Offline Visual Judgments.
 
 | File | What it is |
 |---|---|
@@ -11,22 +11,15 @@ Dissociating perception from timing in VLM reflex control.
 
 ## Build the PDF
 
-Figures are pulled from `../eval/pit/figures/` (regenerate them with
-`python -m eval.pit.analyze`). Uses [tectonic](https://tectonic-typesetting.github.io/)
-(self-contained; downloads packages on first run):
-
-```bash
-cd paper
-tectonic judge-vs-react.tex     # -> judge-vs-react.pdf
-```
-
-Any LaTeX engine works too (`pdflatex judge-vs-react.tex`), given the graphics
-packages.
+Run `./reproduce.sh` from the repository root to regenerate figures,
+tables and both artifacts. With the committed figures and tables, run
+`bash paper/make-arxiv.sh` to compile just the paper in isolation. It uses
+pdfLaTeX when available and falls back to Tectonic.
 
 ## Submit to arXiv
 
 `judge-vs-react-arxiv.tar.gz` is the ready-to-upload, source-only bundle:
-`judge-vs-react.tex` + a flat `figures/` dir (arXiv extracts to one directory,
+`judge-vs-react.tex`, the generated `tables/` directory and a `figures/` dir (arXiv extracts to one directory,
 so the in-repo `../eval/pit/figures/` paths won't resolve there — the `.tex`
 uses `\graphicspath` to find figures in either location, and a
 `\pdftexversion`-guarded `\pdfoutput=1` so arXiv builds it with pdflatex).

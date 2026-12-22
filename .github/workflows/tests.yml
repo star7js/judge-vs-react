@@ -33,5 +33,4 @@ jobs:
         env:
           JVR_BIN: raycaster/build/jvr-raycaster
         run: >
-          uv run --python 3.12 --with pillow --with pytest --with numpy
-          --with scipy --with matplotlib python -m pytest eval/pit/tests/ -q
+          uv run --no-project --python 3.12 --with-requirements requirements-analysis.txt python -m pytest eval/pit/tests/ -q

@@ -15,7 +15,8 @@ import anthropic
 from PIL import Image
 
 HERE = Path(__file__).parent
-W_LO, W_HI = 8.921, 9.999
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from eval.pit.realmodel.windows import W_LO, W_HI
 
 PROMPTS = {
     "v2-bottomedge": (

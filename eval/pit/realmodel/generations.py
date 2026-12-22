@@ -36,7 +36,8 @@ HERE = Path(__file__).parent
 REPO = HERE.parents[2]
 DIR = HERE / "generations_run2"   # the run whose measure was fixed first; generations/ is the first, exploratory run
 OUT_FIG = REPO / "eval" / "pit" / "figures" / "fig_generations.png"
-W_LO, W_HI = 8.921, 9.999
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from eval.pit.realmodel.windows import W_LO, W_HI
 FAR_HI, PRE, R_BAND = 8.0, (8.59, 8.87), (8.80, 9.01)
 
 # (model id, name, family, released), oldest first within a family. Release

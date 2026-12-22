@@ -46,7 +46,7 @@ Define
 > **r = how far you travel while thinking ÷ how wide the safe-jump window is.**
 
 If you decide to jump the moment the window opens, your delayed jump lands
-inside it exactly when `r < 1`. That isn't a discovery, it's arithmetic, and it
+near the far edge at a ratio of one, up to a tick of sampling tolerance. That isn't a discovery, it's arithmetic, and it
 is the reason `r` is the right unit: it turns "how slow is too slow" into a
 number you can compare across any task with a window. The perfect-judgment
 oracle exists to check that the simulator honours that arithmetic with no hidden
@@ -171,12 +171,10 @@ survivors are the episodes that judged *wrong*. The two failure axes don't just
 separate — on opposite sides of the line they cancel, and an aggregate score
 can't see it happening.
 
-We also ran a cheaper judge, Haiku, through the same grid. It commits two
-frames later than Sonnet, and its cliff sits exactly two frames earlier,
-which is what the arithmetic says it should. Its mistakes are different in
-kind, though: where Sonnet's early jumps were a frame or two before the window
-and lag could rescue them, Haiku's were two to three tiles out, the per-frame
-false alarm compounding over the approach, and no lag reaches those.
+Haiku usually commits two frames later than Sonnet. Ten of its eleven
+early jumps were far from the pit and failed at the delays they received.
+Delay rescued one jump, at 8.73. A different delay could have saved some
+of the others too.
 
 Then we fogged the world and ran the same 72 episodes again. The judge got
 worse in exactly the way you'd hope to measure: instead of committing at the
@@ -337,7 +335,8 @@ about a second on every frame: it will not stall.
 
 The sweep was the prediction, exactly. All 72 episodes committed on the same
 frame. It cleared **30 of 72**, with the cliff at **r\* = 0.94**, where that
-commit puts it. Across 6,768 frames it did not give one wrong answer.
+commit puts it. Its actions tracked the visual cue on all 6,768 frames. It waited on the
+first physically valid frame in every episode.
 
 So the rule holds for a model from a different company: find where the judge
 commits, and you know where its cliff is.
@@ -351,14 +350,11 @@ survives is narrower and more useful: you can't know whether a model stalls
 from its average latency. You have to measure it frame by frame, on the frames
 where the answer is about to change.
 
-One more thing fell out of this, and it is my favourite. GPT-6.2 Sol never
-made a mistake and scored **30**. Sonnet jumped early nine times and scored
-**41**. Sonnet says "jump" a frame or two before the black has literally
-reached the bottom of the screen, where the prompt says to look. That is
-technically wrong, and it buys two extra frames of slack against the delay.
-When your actions land late, the judge that anticipates beats the judge that
-is exactly right, and any test that grades frame by frame would rank them the
-other way round.
+GPT-6.2 Sol scored **30**. Sonnet jumped early nine times and scored **41**.
+The black strip reaches the bottom of the image one frame after a jump
+becomes possible. Sonnet often says “jump” before the strip gets there.
+That buys time on this grid. We never told either model its delay, so the
+scores alone cannot tell us whether Sonnet meant to anticipate it.
 
 ## Was that the company, or the year?
 
@@ -421,14 +417,14 @@ the time, the model can judge.
 And when you measure one, measure *when* it commits, not only whether it is
 right. A model that is right every time but five frames into a twelve-frame
 window has already spent 40% of its time budget. You can find that out
-offline, for a few hundred calls, before you run anything in a loop: four
-times now the cheap check has called the cliff in advance.
+offline, for a few hundred calls. We recorded three forecasts before the
+corresponding sweeps. Across all seven comparisons, keeping the distribution
+of possible commitments cut the average error per delay from 8.3 percentage
+points for the most likely commitment to 5.8. Even so, it missed rare early
+jumps and was too confident about the totals.
 
-Scores will not tell you any of this. The same model scored 41 in clear
-weather and in fog for opposite reasons, and the model that never erred
-scored below the one that jumped the gun. If actions land late, being a
-little early is worth more than being exactly right, which is roughly what
-nervous systems worked out a long time ago.
+The same model scored 41 in clear weather and in fog. Knowing how many of
+those jumps needed a delay to succeed tells us what that score hides.
 
 ---
 

@@ -1,4 +1,12 @@
-# S5: a real model through the boundary
+# Offline forecasts and closed-loop experiments
+
+See [manifest.json](manifest.json) for the seven comparisons and
+[TRANSFER.md](TRANSFER.md) for the prospective protocol. From the repository
+root, `python -m eval.pit.realmodel.audit` prints all per-delay results and
+`python -m eval.pit.realmodel.paper_tables` rebuilds the tables and manifest.
+The original collection notes below describe the S5 baseline and later runs.
+
+## S5: a real model through the boundary
 
 Data and driver for the paper's section 4.2 — claude-sonnet-4-6 judging every
 frame of closed-loop blocking episodes, swept through the `r ≈ 1` boundary by
@@ -36,7 +44,7 @@ which 5 are delay-rescued.
 | `PREDICTIONS.md` | Predictions written down and committed before the runs they predict. |
 | `battery_aim_high_t40-57_n30.json`, `battery_aim_high_w2.json` | The dense aim battery (30 samples on ticks 40–57) and the 3-sample battery on the 2-tile target. |
 | `predict_from_battery.py` | No API. Predicts each injected-delay sweep (modal commit, early commits, clears per delay) from its judge's offline battery and the commit rule via `analyze.commit_first_passage`, and prints it against the sweep. |
-| `sonnet_clock_sweep.jsonl` | Clock-rate sweep (`clock_sweep.py`): the same judge in an emulated real-time loop, 12 clock periods × 6 seeds, each call's measured latency replayed as its own delay. 31/72 cleared; flip at r = 1/3; deliberation stall on x ∈ [7.9, 8.4]. Rows carry `clock_s`, `effort`, `judge_x`, `delay_ticks_median`, and a per-call `call_log` of [px, latency_s, delay_ticks, raw answer, committed action, retries]. |
+| `sonnet_clock_sweep.jsonl` | Clock-rate sweep (`clock_sweep.py`): the same judge in an emulated real-time loop, 12 clock periods × 6 seeds, each call's measured latency replayed as its own delay. 31/72 cleared; first partial clears at median r = 0.32; deliberation stall on x ∈ [7.9, 8.4]. Rows carry `clock_s`, `effort`, `judge_x`, `delay_ticks_median`, and a per-call `call_log` of [px, latency_s, delay_ticks, raw answer, committed action, retries]. |
 | `sonnet_clock_sweep_low.jsonl` | The same clock-rate sweep at low effort (`clock_sweep.py --effort low`): no stall (1.0 s flat) but 54% false JUMP on x ∈ [7.5, 8.92), 58/72 early commits, 8/72 cleared. |
 | `clock_sweep.py` | Driver for the clock-rate sweep (`--effort`, `--clocks`, `--backend rules --latency` for a free self-test, `--task aim` for the aim scene with its own clock grid, written to `sonnet_aim_clock_sweep.jsonl`). |
 | `fig_clock.py` | Regenerates `../figures/fig_clock.png` from the clock sweep(s). |

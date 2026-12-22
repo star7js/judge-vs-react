@@ -36,7 +36,7 @@ rv.PIT_AGENT = HERE / "sweep_agent.py"  # revised prompt/effort/socket + debounc
 BINARY = str(REPO / "raycaster" / "build" / "jvr-raycaster")
 MODEL = "claude-sonnet-4-6"
 # r = 0.07*D/1.078 = 0.0649*D. Dense near the oracle boundary (D~15-20).
-DELAYS = [0, 4, 8, 12, 14, 15, 16, 17, 18, 20, 24, 31]
+from eval.pit.realmodel.windows import PIT_DELAYS as DELAYS, V
 SEEDS = [1, 2, 3, 4, 5, 6]
 
 
@@ -49,7 +49,7 @@ def run_one(job):
     os.environ["JVR_AGENT_SOCK"] = f"/tmp/jvr_sweep_sock_{wid}"
     latency_log = f"/tmp/jvr_sweep_lat_{wid}.jsonl"
     frame_out = f"/tmp/jvr_sweep_frame_{wid}.bmp"
-    cfg = EpisodeConfig(policy="agent", pit_near=10.0, pit_width=2, speed=0.07,
+    cfg = EpisodeConfig(policy="agent", pit_near=10.0, pit_width=2, speed=V,
                         fog=fog, seed=seed, delay=delay, repeat=1, model=model)
     t0 = time.time()
     try:

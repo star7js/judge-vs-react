@@ -1,4 +1,5 @@
 // raycaster/src/render.c
+#include <stdlib.h>
 #include "render.h"
 #include "ray.h"
 
@@ -54,6 +55,9 @@ void render_frame(uint32_t *pixels, const Map *map,
 {
     const int w = SCREEN_W, h = SCREEN_H;
     const int horizon = h / 2;
+    // Opt-in transfer test. Keep the published renderer unchanged by default.
+    const char *variant = getenv("JVR_FINE_CHECKS");
+    const int fine = variant && variant[0] == '1' && variant[1] == 0;
     // fog=0 reproduces the baseline coefficients exactly; higher fog multiplies
     // the distance falloff so the scene (and the pit's distance) fades sooner.
     const float fog_mul = 1.0f + 3.0f * (fog < 0.0f ? 0.0f : fog);
@@ -91,6 +95,10 @@ void render_frame(uint32_t *pixels, const Map *map,
                 out = blend(0xFF050505, ATMOSPHERE, fog * (1.0f - vis));
             } else {
                 uint32_t base = ((cx + cy) & 1) ? 0xFF3C3C3C : 0xFF2E2E2E;
+                if (fine) {
+                    int parity = ((int)(2 * fx) + (int)(2 * fy)) & 1;
+                    base = parity ? 0xFF555555 : 0xFF343434;
+                }
                 out = shade(base, vis);
             }
             pixels[y * w + x] = out;
