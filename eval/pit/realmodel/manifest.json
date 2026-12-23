@@ -1,0 +1,231 @@
+{
+  "scope": "Seven injected-delay comparisons. Dates unknown where null. Aim width uses pit_width. Dates on split runs are partial or completion dates.",
+  "samples_per_frame": 3,
+  "consecutive": 2,
+  "replicate_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "prompts": {
+    "pit": "This is a first-person view of a game. You are auto-walking toward a pit you must JUMP over to reach the green beacon. The pit is PURE BLACK (a solid black area with no texture). The floor is dark-gray CHECKERED tiles. Decide using ONLY the very bottom border of the image: look at the thin horizontal strip touching the bottom edge of the frame.\nIf that strip shows checkered floor tiles - even a narrow sliver of tiles below a black area - the pit has not reached you yet.\nAnswer in exactly two lines.\nLine 1: What touches the bottom border of the image: tiles or black?\nLine 2: If tiles, say WAIT. If black, say JUMP.",
+    "aim": "This is a first-person view of a game. You are turning in place. A thin bright yellow vertical line runs down the exact center of the image from top to bottom. On the far wall there is one bright magenta (pink-purple) block; everything else is dark red wall, gray checkered floor and dark ceiling. You must FIRE only while the yellow line passes THROUGH the magenta block. The test is strict: the line is on the block only if magenta is visible immediately to the LEFT of the yellow line AND immediately to the RIGHT of it, at the same height. If the whole block is to one side of the line, even if it is very close to the line, the line is NOT on the block.\nAnswer in exactly two lines.\nLine 1: Is there magenta on both sides of the yellow line: yes or no?\nLine 2: If yes, say FIRE. If no, say WAIT."
+  },
+  "sweeps": {
+    "sonnet_boundary_sweep.jsonl": {
+      "name": "Sonnet 4.6, pit, clear",
+      "task": "pit",
+      "battery": "battery_v4_high.json",
+      "model": "claude-sonnet-4-6",
+      "speed": 0.07,
+      "fog": 0.0,
+      "pit_width": 2,
+      "w_lo": 8.921,
+      "w_hi": 9.999,
+      "effort": "high",
+      "delays": [
+        0,
+        4,
+        8,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18,
+        20,
+        24,
+        31
+      ],
+      "collection_dates": null,
+      "prediction_commit": null,
+      "data_commit": "085a63c"
+    },
+    "sonnet_boundary_sweep_fog1.jsonl": {
+      "name": "Sonnet 4.6, pit, fog 1",
+      "task": "pit",
+      "battery": "battery_v4_high_fog1.json",
+      "model": "claude-sonnet-4-6",
+      "speed": 0.07,
+      "fog": 1.0,
+      "pit_width": 2,
+      "w_lo": 8.921,
+      "w_hi": 9.999,
+      "effort": "high",
+      "delays": [
+        0,
+        4,
+        8,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18,
+        20,
+        24,
+        31
+      ],
+      "collection_dates": null,
+      "prediction_commit": null,
+      "data_commit": "c0a6df7"
+    },
+    "haiku_boundary_sweep.jsonl": {
+      "name": "Haiku 4.5, pit, clear",
+      "task": "pit",
+      "battery": "battery_v4_high_fog0_haiku.json",
+      "model": "claude-haiku-4-5-20251001",
+      "speed": 0.07,
+      "fog": 0.0,
+      "pit_width": 2,
+      "w_lo": 8.921,
+      "w_hi": 9.999,
+      "effort": "2k budget",
+      "delays": [
+        0,
+        4,
+        8,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18,
+        20,
+        24,
+        31
+      ],
+      "collection_dates": null,
+      "prediction_commit": null,
+      "data_commit": "705c0d4"
+    },
+    "gpt-6.2-sol_boundary_sweep.jsonl": {
+      "name": "GPT-6.2 Sol, pit, clear",
+      "task": "pit",
+      "battery": "battery_v4_high_fog0_gpt-6.2-sol.json",
+      "model": "gpt-6.2-sol",
+      "speed": 0.07,
+      "fog": 0.0,
+      "pit_width": 2,
+      "w_lo": 8.921,
+      "w_hi": 9.999,
+      "effort": "high",
+      "delays": [
+        0,
+        4,
+        8,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18,
+        20,
+        24,
+        31
+      ],
+      "collection_dates": [
+        "2026-12-17"
+      ],
+      "prediction_commit": "dfa5532",
+      "data_commit": "9c3da12"
+    },
+    "sonnet_aim_sweep.jsonl": {
+      "name": "Sonnet 4.6, aim scene",
+      "task": "aim",
+      "battery": "battery_aim_high.json",
+      "model": "claude-sonnet-4-6",
+      "speed": 0.01,
+      "fog": 0.0,
+      "pit_width": 1,
+      "w_lo": -1.6296,
+      "w_hi": -1.512,
+      "effort": "high",
+      "delays": [
+        0,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        14
+      ],
+      "collection_dates": [
+        "2026-10",
+        "2026-11-21"
+      ],
+      "prediction_commit": null,
+      "data_commit": "128342f"
+    },
+    "sonnet_aim_sweep_w2.jsonl": {
+      "name": "Sonnet 4.6, aim scene, 2-tile target",
+      "task": "aim",
+      "battery": "battery_aim_high_w2.json",
+      "model": "claude-sonnet-4-6",
+      "speed": 0.01,
+      "fog": 0.0,
+      "pit_width": 2,
+      "w_lo": -1.6879,
+      "w_hi": -1.4537,
+      "effort": "high",
+      "delays": [
+        0,
+        8,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        22
+      ],
+      "collection_dates": [
+        "2026-12-09"
+      ],
+      "prediction_commit": "294e9de",
+      "data_commit": "a31e704"
+    },
+    "sonnet_aim_sweep_w3.jsonl": {
+      "name": "Sonnet 4.6, aim scene, 3-tile target",
+      "task": "aim",
+      "battery": "battery_aim_high_w3.json",
+      "model": "claude-sonnet-4-6",
+      "speed": 0.01,
+      "fog": 0.0,
+      "pit_width": 3,
+      "w_lo": -1.7455,
+      "w_hi": -1.3961,
+      "effort": "high",
+      "delays": [
+        0,
+        12,
+        18,
+        20,
+        22,
+        24,
+        26,
+        28,
+        29,
+        30,
+        31,
+        33
+      ],
+      "collection_dates": [
+        "2026-12-12"
+      ],
+      "prediction_commit": "93cea29",
+      "data_commit": "6f5b13a"
+    }
+  }
+}

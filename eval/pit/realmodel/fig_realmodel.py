@@ -31,7 +31,7 @@ OUT_FOG = REPO / "eval" / "pit" / "figures" / "fig_realmodel_fog.png"
 OUT_HAIKU = REPO / "eval" / "pit" / "figures" / "fig_realmodel_haiku.png"
 DATA_GPT = Path(__file__).parent / "gpt-6.2-sol_boundary_sweep.jsonl"
 OUT_GPT = REPO / "eval" / "pit" / "figures" / "fig_realmodel_gpt.png"
-W_LO, W_HI = 8.921, 9.999
+from eval.pit.realmodel.windows import W_LO, W_HI, V
 
 
 def _load(path: Path) -> list[dict]:
@@ -151,7 +151,7 @@ def fig_second_vendor(sonnet: list[dict], haiku: list[dict], gpt: list[dict], ou
         mode = max(set(xs_c), key=xs_c.count)
         delays = sorted({x["delay"] for x in inw})
         frac = [np.mean([x["cleared"] for x in inw if x["delay"] == d]) for d in delays]
-        ax1.plot([0.07 * d / (W_HI - W_LO) for d in delays], frac, marker + "-", color=color, ms=5, lw=1.3,
+        ax1.plot([V * d / (W_HI - W_LO) for d in delays], frac, marker + "-", color=color, ms=5, lw=1.3,
                  label=f"{name}: r* = {s['r_star']:.2f}, modal commit x = {mode:.2f}, "
                        f"{len(rows) - len(inw)} early, {s['cleared_total']}/72 cleared")
     ax1.axvline(1.04, color="gray", ls=":", lw=1.2, label="oracle r* = 1.04")

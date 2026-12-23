@@ -47,6 +47,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.optimize import curve_fit
 
+from eval.pit.realmodel.windows import V, W_LO, X_HI
+
 DEFAULT_ORACLE = "eval/pit/data/oracle_sweep.jsonl"
 DEFAULT_VLM = "eval/pit/data/vlm_runs.jsonl"
 DEFAULT_OUT = "eval/pit/figures"
@@ -591,17 +593,13 @@ def fig_perception(rows: list[dict], out_path: str) -> dict:
 
 
 def delay_sweep_expectation(rows: list[dict], delays: list[int], *, per_delay: int,
-                            speed: float = 0.07, w_lo: float = 8.921, x_hi: float = 10.065) -> dict:
+                            speed: float = V, w_lo: float = W_LO, x_hi: float = X_HI) -> dict:
     """Expected clears over a delay sweep, from the sweep's own commit
-    distribution. With F the empirical distribution of commit positions
-    (independent of D: the judge sees the same frames up to its commit, the
-    delay only shifts the takeoff), P(clear | D) = F(x_hi - vD) - F(w_lo - vD)
-    where x_hi = w_hi + the same-tick tolerance. Summed over a delay grid of
-    `per_delay` episodes each this gives the expected total. On a dense
-    uniform grid of spacing dD the sum tends to (x_hi - w_lo) / (v dD) per
-    seed for ANY F supported where some grid delay can rescue it: a delay-swept
-    aggregate measures the window, not the judge. Returns the grid
-    expectation, the per-delay curve, and the dense-grid (dD = 1) value."""
+    distribution. Count both endpoints, including mass at w_lo - vD.
+    This descriptive calculation assumes exchangeability across delays.
+    dense_limit is the continuous area over all real delays, not the
+    expectation on the truncated nonnegative integer grid.
+    """
     xs = [r["decision_x"] for r in rows]
     p = lambda D: sum(w_lo <= x + speed * D <= x_hi for x in xs) / len(xs)
     curve = {D: p(D) for D in delays}
@@ -636,8 +634,8 @@ def battery_prediction(battery: list[dict], rows: list[dict], hit, in_window, k:
     against what the sweep did. `battery` is the per-tick list of
     {"jump", "n"} (one entry per sim tick from tick 0); `rows` the sweep's
     episodes; `hit(tick, delay)` says whether a commit on `tick` lands in the
-    window after `delay`; `in_window(tick)` whether a delay-0 action on that
-    tick hits. Uses nothing from `rows` but the delay grid for the
+    window after `delay`; `in_window(tick)` whether the commit meets the nominal frame
+    label (which excludes the pit crossing tick). Uses nothing from `rows` but the delay grid for the
     prediction; the observed side is for comparison."""
     dist, never = commit_first_passage([b["jump"] / b["n"] for b in battery], k)
     delays = sorted({r["delay"] for r in rows})
@@ -868,7 +866,7 @@ def main() -> None:
         print(f"[fig_edge] skipped -- no data at {args.edge!r} (run eval.pit.run_edge_sweep)")
     fig_flip(oracle_rows, out_dir / "fig_flip.png")
 
-    perception_rows = load_jsonl(args.perception)
+    perception_rows = load_jsonl(args.perception) if args.perception else []
     if perception_rows:
         fig_perception(perception_rows, out_dir / "fig_perception.png")
     else:

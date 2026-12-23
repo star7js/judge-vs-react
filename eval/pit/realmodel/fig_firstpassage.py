@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO))
 
 BATTERY = Path(__file__).parent / "battery_v4_high.json"
 OUT = REPO / "eval" / "pit" / "figures" / "fig_firstpassage.png"
-W_LO, W_HI = 8.921, 9.999
+from eval.pit.realmodel.windows import W_LO, W_HI
 CUE_ONSET_X = 9.01          # pit's black region first touches the frame's bottom edge
 N_APPROACH = 90             # consulted frames from spawn (x = 2.57) to the window
 
@@ -60,7 +60,7 @@ def main() -> None:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.4))
 
-    ax1.axvspan(W_LO, W_HI, color="#1b9e77", alpha=0.15, lw=0, label="action window [w_lo, w_hi)")
+    ax1.axvspan(W_LO, W_HI, color="#1b9e77", alpha=0.15, lw=0, label="grounded label [w_lo, w_hi]")
     ax1.axvline(CUE_ONSET_X, color="gray", ls=":", lw=1.2,
                 label=f"cue onset (black reaches bottom edge), x = {CUE_ONSET_X}")
     ax1.plot(px, rate, marker="o", ms=3.5, lw=1, color="#d95f02",

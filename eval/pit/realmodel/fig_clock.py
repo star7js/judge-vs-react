@@ -2,18 +2,16 @@
 
 Reads sonnet_clock_sweep.jsonl (clock_sweep.py). Each episode ran the S5
 judge in an emulated real-time loop at clock period TAU seconds per tick:
-every decision's measured latency L became its own delay of round(L / TAU)
+every decision's measured latency L became its own delay of max(1, round(L / TAU))
 ticks, and the judge was not asked again until it answered. r for an episode
 is v * n / W with n the median emulated delay over its calls.
 
 Prediction. A leading-edge judge that is sampled every n ticks and commits
 on its k-th consecutive in-window JUMP takes off at x1 + k*v*n, where x1,
 its first in-window sample, lies in [w_lo, w_lo + v*n). It clears iff that
-takeoff is <= x_hi, i.e. iff r <= 1/k (best sampling phase) down to
-1/(k+1) (worst). The S5 judge has k = 2, so its real-time flip is predicted
-in r = [1/3, 1/2], not at the injected-delay boundary r = 1: in real time
-the window must hold the latency twice (the commit rule) plus the phase of
-the next sample.
+takeoff is <= x_hi. Relative to the nominal W, scale the ideal phase
+bounds by the execution span / W. The band assumes constant sampling
+intervals, whereas the plotted data summarize variable calls by a median.
 
     python3 eval/pit/realmodel/fig_clock.py
 Writes eval/pit/figures/fig_clock.png.
@@ -35,8 +33,7 @@ from eval.pit.analyze import _wilson  # noqa: E402
 DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "sonnet_clock_sweep.jsonl"
 DATA_LOW = Path(__file__).parent / "sonnet_clock_sweep_low.jsonl"   # same sweep, effort low
 OUT = REPO / "eval" / "pit" / "figures" / "fig_clock.png"
-V, W_LO, W_HI, X_HI = 0.07, 8.921, 9.999, 10.065
-W = W_HI - W_LO
+from eval.pit.realmodel.windows import V, W_LO, W_HI, W, LAST_EXECUTABLE_X
 TICK_NATIVE = 1 / 60
 
 
@@ -100,8 +97,9 @@ def main() -> None:
     rng = np.random.default_rng(5)
     rs = np.array([r_of(r) for r in rows])
     ys = np.array([r["cleared"] for r in rows], dtype=float)
-    ax1.axvspan(1 / 3, 1 / 2, color="#d95f02", alpha=0.18, lw=0,
-                label="predicted flip, k = 2 commit rule: r in [1/3, 1/2]")
+    scale = (LAST_EXECUTABLE_X - W_LO) / W
+    ax1.axvspan(scale / 3, scale / 2, color="#d95f02", alpha=0.18, lw=0,
+                label="constant sampling, k = 2 (r ≈ 0.35–0.53)")
     ax1.axvline(1.0, color="gray", ls=":", lw=1.5, label="injected-delay boundary r = 1")
     ax1.scatter(rs, ys + rng.uniform(-0.03, 0.03, len(rs)), s=26, alpha=0.75, color="C0",
                 label=f"high effort, episode (n = {len(rows)}); r = v * median emulated delay / W")
