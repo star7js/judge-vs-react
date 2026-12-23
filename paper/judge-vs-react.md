@@ -82,9 +82,8 @@ Five works on VLM agents are closest; we differentiate from each (full prior-art
   `r` for *pausable VLM agents*, show a real VLM crossing it, and show
   turn-based deployment stepping back over it.
 
-A second body of work studies the same delay in *trained* control policies for
-robots and cars, not in general-purpose hosted models. Two of these appeared
-while this work was in progress.
+Related work on robot control and driving also studies how policies
+respond to delays during inference.
 
 - **VLALagBench** (Wen et al., 2026, arXiv:2611.03103) — concurrent, and the
   closest in aim. Vision-language-action manipulation policies (π0.5, GR00T,
@@ -92,8 +91,7 @@ while this work was in progress.
   steps; it relates success to observation staleness and idle time and fits an
   empirical model that predicts success at untested latencies to within 6–8%
   RMS. Our approach estimates the commit distribution offline and maps it to success on the delay grid.
-
-VLALagBench holds latency fixed
+    VLALagBench holds latency fixed
   per condition; our judge's latency depends on the frame and peaks before the
   decision changes (§4.8, §4.6), which a fixed-step injection does not
   represent.
@@ -104,11 +102,17 @@ VLALagBench holds latency fixed
   device of our delay sweep and clock sweep. Their use of it is to build a
   faster, predictive policy; ours is to locate the boundary and decompose what
   fails at it.
+- **[LAGEN](https://arxiv.org/abs/2612.08038)** profiles hardware latency, replays
+    delays and trains policies to compensate. In its qualitative Appendix I
+    example a hosted model reviews another policy's actions with a known
+    100 ms delay while simulation pauses. The reviewer sometimes predicts
+    misses but rarely recovers. Our exploratory control gives the delay to
+    the acting model itself and varies whether that information is accurate.
 - **Asynchronous inference for VLA policies** (compared in Agouzoul, 2026,
   arXiv:2605.08168) — methods that make a policy act well on stale
   observations, by inpainting at inference time, by training with simulated
   delay, or by conditioning on the predicted future state. They show a policy
-  can be *trained* to act ahead of what it sees. Our agents receive no delay information, so an early action alone does not establish intentional compensation.
+  can be *trained* to act ahead of what it sees. The agents in the seven main sweeps receive no delay information, so an early action alone does not establish intentional compensation.
 
 - **Fast–slow driving stacks**: DriveVLM-Dual (Tian et al., 2024,
   arXiv:2402.12289), FASIONAD (Qian et al., 2025, arXiv:2503.08162), "Think at
@@ -135,6 +139,14 @@ tradeoff (Win Fast), nor first to predict task success from latency
 The agent walks toward a pit or turns toward a target. During the injected-delay
 sweeps the simulator pauses during inference. Actions requested at tick $t$
 execute at $t+D$. Seeds label repetitions of an identical visual trajectory.
+
+**Three ways to score a decision.**
+Cue agreement asks whether a response matches the visible feature named in
+the prompt. Immediate validity asks whether committing on this tick would
+succeed at zero delay. Execution success asks whether the action succeeds
+at the assigned delay. An early commitment can fail the immediate test
+and pass the execution test. Its timing alone cannot establish what the
+agent saw or intended.
 
 Let $W=w_{hi}-w_{lo}$, $r=vD/W$ and $\delta=(x_c-w_{lo})/W$.
 The nominal grounded window for the width-2 pit is [8.921, 9.999], ticks
@@ -237,12 +249,12 @@ judge: the same model, making the same frame-by-frame decisions, clears every
 in-window decision below the boundary and none above it, with nothing varied
 but `D`.
 
-**Delay-rescued misjudgments.** 9/72 episodes commit early (`x = 8.10–8.24`, out
-of window — a perception error; these are excluded from the timing fit above).
+**Early commitments rescued by delay.** 9/72 episodes commit early (`x = 8.10–8.24`, before
+the window opens, excluded from the timing fit above).
 At `D ≤ 8` every such episode fails, landing short. In the band `D = 15–24`
 (`r = 0.97–1.56`), *every* early episode **clears** (5/5): the delay pushes the
 too-early takeoff into the window. Past `r ≈ 1.1` the *only* surviving episodes
-are the misjudged ones; by `r = 2.01` the delay overshoots even the early
+began with early commits. By `r = 2.01` the delay overshoots even the early
 takeoff and the rescue band closes. The two failure axes do not merely
 dissociate — on opposite sides of the boundary they *compensate*, which is only
 visible because the apparatus labels each decision in- or out-of-window.
@@ -324,11 +336,11 @@ so the judge's entire contribution to the outcome is where it commits.
 
 **The axes compensate at scale.** 22 of the 35 early commits clear: 21 with
 `4 ≤ D ≤ 17`, where the delay carries an 8.80 or 8.87 takeoff into the window,
-and one 8.80 commit at `D = 18` that lands exactly on the tolerance edge. Below the boundary the perception errors are invisible (21/21 early
+and one 8.80 commit at `D = 18` that lands exactly on the tolerance edge. Below the boundary early commitments are invisible (21/21 early
 commits in that band clear, exactly like the correct decisions), and at
-`D = 17` (`r = 1.10`) the only four clears in six episodes are misjudgments.
+`D = 17` (`r = 1.10`) the only four clears in six episodes come from early commitments.
 **Both sweeps clear exactly 41/72.** In clear weather that is 36 correct
-decisions plus 5 rescued errors; under fog it is 19 plus 22. An aggregate
+decisions plus 5 rescued early commits; under fog it is 19 plus 22. An aggregate
 success rate cannot tell these apart. Pooling all 72 fog episodes into one
 logistic fit even produces the smooth psychometric curve a benchmark would
 report (`r* = 1.07`, slope 14, against slope 409 for the in-window fit) — a
@@ -856,6 +868,41 @@ medians are unaffected.
 | Qwen2.5-VL 7B (local) | 7.85 s | ≈ 31 |
 | llama3.2-vision 11B (local) | 12.15 s | ≈ 47 |
 
+### 4.11 Does stating the delay change commitment?
+
+We ran a separate exploratory control with SmolVLM-500M-Instruct
+(quantized ONNX, CPU). We scored the same 108 clear pit frames under
+five prompt variants. Each frame was processed independently at a
+maximum image dimension of 512 pixels. We compared the next-token logits
+for jump and wait, breaking ties in favor of wait. Two consecutive jumps
+trigger the action. These shorter forced-choice prompts and this local
+model differ from the hosted sweeps. We exclude the pilot from the 504
+episodes and the forecasting comparison.
+
+We chose two delays with disjoint success windows. At zero delay the
+agent must commit on ticks 91–107. With an 18-tick delay it must commit
+on ticks 73–89. All prompts give the walking speed and the commit rule.
+A asks for a jump on the visual cue with no delay information. B adds
+the true delay but retains the cue instruction. C asks the agent to
+anticipate the stated delay. D uses the same instruction with the two
+delay values swapped. Since execution cannot change any pre-commit
+image, we replayed the same C answers at the opposite actual delay to
+obtain D. The eight simulator replays share five deterministic answer
+sequences. They provide no independent repetitions.
+
+All eight replays failed. A produced three isolated jump answers.
+B committed on tick 21 when told zero and tick 23 when told 18, too early
+in both cases. C produced just one positive answer per sequence, at tick
+106 for zero and tick 25 for 18. Neither C nor D ever committed. The
+primary contrast, how much earlier C commits when told 18 instead of
+zero, is therefore undefined. Even with a single-answer rule, the
+tick-25 action would execute at tick 43, well before the pit window.
+Because the baseline also failed, this pilot cannot distinguish difficulty
+with the visual task from difficulty using delay information. Testing a
+judge that already clears the pit at zero delay remains necessary.
+
+[Prompt variants, recorded margins and replay protocol](../eval/pit/realmodel/informed/README.md)
+
 ## 5. Discussion
 
 The most informative comparison is the change in what produced the 41
@@ -869,8 +916,7 @@ Sonnet often answered JUMP before the cue appeared. Its modal commit
 left two more ticks for delay and it cleared 41/72. Neither model knew
 its delay. An earlier action could be purposeful anticipation, a perceptual
 error, or a response to the prompt. These data cannot distinguish the
-explanations. A useful control would give the judge the delay and ask
-for the action that will succeed when applied.
+explanations. We test the effect of stating a delay separately in the local pilot.
 
 What can a cheap battery replace? On these scenes it estimates the location
 of the transition and the aggregate score. On four grids even a single
@@ -953,8 +999,8 @@ The [transfer protocol](../eval/pit/realmodel/TRANSFER.md) changes floor
 appearance, pit location and speed with the prompt and commit rule frozen.
 Hosted outcomes on these new scenes have yet to be measured.
 
-A delay-aware condition would distinguish a policy that can deliberately
-lead the cue from one that happens to answer early. A matched clock sweep
+A larger test would vary the stated delay across several values and
+repeat the intervention on the same hosted judges as the main sweeps. A matched clock sweep
 for a judge with stable latency would test whether stalls explain the
 difference between injected and measured delay. Multi-action tasks and a
 human comparison would then test the scope of the result.

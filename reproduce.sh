@@ -16,6 +16,7 @@ for f in fig_realmodel fig_clock fig_firstpassage fig_aim_real fig_aim_width; do
 done
 python eval/pit/realmodel/generations.py --fig
 python -m eval.pit.realmodel.transfer
+python -m eval.pit.realmodel.informed.control --verify > raycaster/build/informed.json
 python -m eval.pit.realmodel.paper_tables
 python -m eval.pit.realmodel.audit > raycaster/build/audit.json
 python -m pytest eval/pit/tests -q

@@ -28,12 +28,12 @@ def config(scene, delay, seed):
     return EpisodeConfig("agent", near, 2, speed, .25, seed, delay, 1)
 
 
-def episode(cfg, decide):
+def episode(cfg, decide, *, fine_checks=True):
     """Give the callback only the rendered image. A rejected call aborts the episode."""
     with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as sock:
         path = str(Path(tmp) / "sim.sock")
         frame = Path(tmp) / "frame.bmp"
-        env = dict(os.environ, JVR_AGENT_SOCK=path, JVR_FINE_CHECKS="1", SDL_VIDEODRIVER="dummy")
+        env = dict(os.environ, JVR_AGENT_SOCK=path, JVR_FINE_CHECKS="1" if fine_checks else "0", SDL_VIDEODRIVER="dummy")
         cmd = [BIN, *cfg.cli_args(), "--frame-out", frame]
         with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, text=True,
                               stderr=subprocess.DEVNULL) as sim:

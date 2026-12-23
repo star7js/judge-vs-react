@@ -57,6 +57,15 @@ frame probabilities as known.
   31/72 at high effort and 8/72 at low effort, with 58 premature commits at
   low effort. A live system could change the sampling phase again.
 
+## Can the agent use a stated delay?
+
+A separate [local pilot](eval/pit/realmodel/informed/README.md) tested
+SmolVLM-500M with the delay omitted, stated accurately, paired with an
+instruction to anticipate it, or stated incorrectly. All eight simulator
+replays failed. The baseline never committed and neither anticipation
+sequence produced two consecutive jump answers. The effect on commitment
+timing remains unresolved. These replays are excluded from the 504 episodes.
+
 ## Reproduce
 
 Install Python 3.12, uv, CMake, a C compiler, SDL2 development headers and

@@ -1,0 +1,114 @@
+{
+  "cells": [
+    {
+      "arm": "A",
+      "stated": null,
+      "actual": 0,
+      "commit": null,
+      "early": false,
+      "cleared": false
+    },
+    {
+      "arm": "B",
+      "stated": 0,
+      "actual": 0,
+      "commit": 21,
+      "early": true,
+      "cleared": false
+    },
+    {
+      "arm": "C",
+      "stated": 0,
+      "actual": 0,
+      "commit": null,
+      "early": false,
+      "cleared": false
+    },
+    {
+      "arm": "D",
+      "stated": 18,
+      "actual": 0,
+      "commit": null,
+      "early": false,
+      "cleared": false
+    },
+    {
+      "arm": "A",
+      "stated": null,
+      "actual": 18,
+      "commit": null,
+      "early": false,
+      "cleared": false
+    },
+    {
+      "arm": "B",
+      "stated": 18,
+      "actual": 18,
+      "commit": 23,
+      "early": true,
+      "cleared": false
+    },
+    {
+      "arm": "C",
+      "stated": 18,
+      "actual": 18,
+      "commit": null,
+      "early": false,
+      "cleared": false
+    },
+    {
+      "arm": "D",
+      "stated": 0,
+      "actual": 18,
+      "commit": null,
+      "early": false,
+      "cleared": false
+    }
+  ],
+  "advance_ticks": {
+    "B": -2,
+    "C": null
+  },
+  "prompts": [
+    {
+      "arm": "A",
+      "stated": null,
+      "positives": 3,
+      "single": 21,
+      "double": null,
+      "triple": null
+    },
+    {
+      "arm": "B",
+      "stated": 0,
+      "positives": 10,
+      "single": 20,
+      "double": 21,
+      "triple": null
+    },
+    {
+      "arm": "B",
+      "stated": 18,
+      "positives": 16,
+      "single": 16,
+      "double": 23,
+      "triple": null
+    },
+    {
+      "arm": "C",
+      "stated": 0,
+      "positives": 1,
+      "single": 106,
+      "double": null,
+      "triple": null
+    },
+    {
+      "arm": "C",
+      "stated": 18,
+      "positives": 1,
+      "single": 25,
+      "double": null,
+      "triple": null
+    }
+  ]
+}
